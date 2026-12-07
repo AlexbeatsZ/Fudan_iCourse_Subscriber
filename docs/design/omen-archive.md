@@ -4,8 +4,8 @@
 OMEN downloads the subscribed iCourse recordings and screen images and archives
 eLearning files directly to its own D: disk. ROG has no download, transfer or
 eLearning polling task and retains no Downloads/iCourse media after handoff.
-The Mac continues receiving independent offline copies from OMEN. Its existing
-video LAN restriction is unchanged by this host migration. GitHub ASR production
+The Mac now independently polls the campus with its own credentials and archive;
+see mac-independent-archive.md. GitHub ASR production
 is a separate pipeline; moving the downloader does not repair its scheduling.
 
 ## Storage and authentication

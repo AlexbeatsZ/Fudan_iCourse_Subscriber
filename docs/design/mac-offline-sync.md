@@ -1,3 +1,7 @@
+> 2026-12-07: The Mac now runs independent campus polling. The old SFTP
+> workers below are retired from launchd. Current contract:
+> [Mac independent archive](mac-independent-archive.md).
+
 > 2026-12-07 ownership update: OMEN now runs both campus download and
 > eLearning polling against its local D: archive. ROG scheduling and temporary
 > media are retired. Mac still replicates from OMEN. See

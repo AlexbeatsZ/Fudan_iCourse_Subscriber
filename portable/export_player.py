@@ -42,6 +42,7 @@ def export(destination, archive=None, runtime_directory=None):
         raise FileExistsError("An existing player deployment was found; preserve its settings before updating")
     (destination / "app").mkdir(parents=True, exist_ok=True)
     shutil.copy2(HERE / "player.py", destination / "app" / "player.py")
+    shutil.copy2(HERE.parent / "courseware_handout.py", destination / "app" / "courseware_handout.py")
     (destination / "app" / "index.html").write_text(
         player_html((HERE.parent / "desktop" / "index.html").read_text(encoding="utf-8-sig")), encoding="utf-8")
     for name in ("start-player.ps1", "README.md"):
@@ -66,7 +67,7 @@ def export(destination, archive=None, runtime_directory=None):
         with ZipFile(archive) as package:
             package.extractall(destination / "runtime")
     (destination / "deployment.json").write_text(
-        json.dumps({"application": "icourse-portable-player", "version": "1.1.0",
+        json.dumps({"application": "icourse-portable-player", "version": "1.3.0",
                     "runtime": RUNTIME_VERSION, "runtime_source": RUNTIME_URL}, indent=2) + "\n", encoding="utf-8")
     print(f"Deployed: {destination}", flush=True)
 

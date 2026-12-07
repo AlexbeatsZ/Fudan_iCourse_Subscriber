@@ -3,15 +3,20 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import sys
 
 from desktop.uis_totp import _secure_string
 
-BASE = Path(__file__).resolve().parents[1]
-DATA = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(BASE / "local-data")))
+from src.runtime.paths import data_dir
+
+DATA = data_dir()
 CREDENTIAL_FILE = DATA / "credentials.dpapi"
 
 
 def load_credentials(path=CREDENTIAL_FILE):
+    if sys.platform == "darwin" and Path(path) == CREDENTIAL_FILE:
+        from macos.credentials import load
+        return load()
     path = Path(path)
     if not path.exists():
         return None
@@ -31,6 +36,11 @@ def load_credentials(path=CREDENTIAL_FILE):
 def save_credentials(account, password, path=CREDENTIAL_FILE):
     if not account or not password:
         raise ValueError("Account and password are required")
+    if sys.platform == "darwin" and Path(path) == CREDENTIAL_FILE:
+        from macos.credentials import load, save
+        old = load() or {}
+        save(account, password, old.get("totp"))
+        return
     if os.name != "nt":
         raise RuntimeError("The credential store requires Windows user DPAPI")
     value = json.dumps({"account": account, "password": password}, ensure_ascii=True)

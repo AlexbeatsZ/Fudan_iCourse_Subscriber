@@ -348,6 +348,9 @@ def sync_subtitles(config):
                     temp = dest.with_suffix(".vtt.tmp")
                     temp.write_text(content, encoding="utf-8"); temp.replace(dest)
                     count += 1
+    from courseware_handout import build_library
+    if Path(config["destination"]).is_dir():
+        build_library(Path(config["destination"]))
     return count
 
 

@@ -16,8 +16,9 @@ import time
 
 from local_replay import write_json
 
+from src.runtime.paths import data_dir
 BASE = Path(__file__).resolve().parent
-RUNTIME = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(BASE / "local-data"))) / "rog"
+RUNTIME = data_dir() / "rog"
 def default_destination():
     if os.name == "nt":
         import ctypes

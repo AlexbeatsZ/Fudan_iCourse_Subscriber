@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 
 APPLICATION = "icourse-portable-player"
-VERSION = "1.1.0"
+VERSION = "1.3.0"
 DEFAULT_SETTINGS = {"destination": r"D:\Videos\Icouse", "port": 8765}
 MEDIA_TYPES = {".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8",
                ".json": "application/json; charset=utf-8",
@@ -180,6 +180,9 @@ def make_app(directory, port=None, extension=None):
                         self.send_media(target, head)
                     else:
                         self.response({"error": "Not found"}, 404, head=head)
+                elif path == "/handout":
+                    from courseware_handout import serve
+                    serve(self, settings(directory)["destination"], path, head)
                 elif extension and extension.get(self, path, head):
                     pass
                 else:

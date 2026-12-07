@@ -1,0 +1,5 @@
+requests
+pycryptodome
+keyring; sys_platform == 'darwin'
+python-docx
+pillow

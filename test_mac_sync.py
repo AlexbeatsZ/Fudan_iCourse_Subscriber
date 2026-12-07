@@ -59,7 +59,7 @@ class MacSyncTests(unittest.TestCase):
         self.assertEqual((kind, interface), ('videos', 'en0'))
         self.assertIn('BindInterface=en0', argv)
         self.assertIn(sync.PYTHON, payload)
-        self.assertIn('/mnt/c/Portable Programs/iCourse Player/runtime/python.exe', payload)
+        self.assertIn('/mnt/c/Users/Meta/AppData/Local/Programs/iCourse Player/runtime/python.exe', payload)
         self.assertIn(sync.WINDOWS_HELPER, payload)
 
     def test_route_rejects_vpn_gateway_and_other_subnet(self):

@@ -63,6 +63,9 @@ def make_app(port=8765):
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers(); self.wfile.write(body)
+            elif path == "/handout":
+                from courseware_handout import serve
+                serve(self, settings()["destination"], path)
             elif path.startswith("/media/"):
                 target = Path(self.translate_path(self.path))
                 if target.is_file() and target.suffix.lower() in (".mp4", ".vtt", ".jpg", ".png", ".json", ".jpeg"):

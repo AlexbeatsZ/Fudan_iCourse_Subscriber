@@ -10,8 +10,9 @@ from elearning.client import Client
 from elearning.sync import (DEFAULT, Sync, course_id, error_label, load_config, now,
                             open_db, run_lock, write_json)
 
+from src.runtime.paths import data_dir
 BASE = Path(__file__).resolve().parent
-RUNTIME = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(BASE / "local-data"))) / "elearning"
+RUNTIME = data_dir() / "elearning"
 
 
 def main():

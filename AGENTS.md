@@ -1,67 +1,68 @@
 # Goal
-保留上游完整订阅、转写、OCR、摘要、邮件和前端功能，在 Windows 本地增加视频下载与 PPT 联动回放。
-增加 eLearning 文件增量归档：当前课程可配置定时同步，往期课程一次性归档，保留平台文件目录层级并预留通知发送接口。
+归档复旦 iCourse 录像、课件画面和原始语音转写，以及 eLearning 文件。
+Mac 与 OMEN 各自定时抓取，保留各自已有资料。实现课件画面与讲解对齐的图文讲义。
+当前只做课件画面模式；未来教室画面（板书）可独立选择或组合。
 
 # Current State
-- 2026-12-07: OMEN owns campus download/eLearning polling, local archives
-  D:/Videos/Icouse and D:/Documents/Elearning; D:/Videos/.icourse-staging holds
-  resumable downloads. Runtime is %LOCALAPPDATA%/iCourse; credentials.dpapi and
-  rog/uis-totp.dpapi use this Windows user's DPAPI, without global env changes.
-  desktop/install-archive-tasks.ps1 installs only two hidden Interactive tasks:
-  logon +1 minute, hourly video and four configured daily eLearning checks, with
-  missed-trigger recovery and retries. ROG's three former archive tasks are
-  deleted; Downloads/iCourse is retired only after verified handoff. Mac still
-  copies OMEN; do not install a duplicate campus crawler there. Read
-  docs/design/omen-archive.md before changing task ownership or storage.
-上游完整克隆，基于 5492d55，工作分支 feat/local-replay-ppt 与 main 同步。origin 为 AlexbeatsZ/Fudan_iCourse_Subscriber，upstream 为 LeafCreeper/Fudan_iCourse_Subscriber。
-已移除 GitHub Actions 中的自动 AI 总结与邮件发送，仅保留 SenseVoice ASR 单行对轴字幕提取与分片入库。定时 cron 设为每日 06:00, 12:00, 18:00, 24:00 (UTC 22, 04, 10, 16)。
-本地播放器运行于 http://127.0.0.1:8765/，支持单行字幕分段（subtitle_text）与幻灯片专注模式（Z 放大/S 切换/字幕悬浮）。
-eLearning 当前 9 个课程/站点在 ROG 每天四次同步至 OMEN `E:\Documents\Elearning`。2026-09-22 已完成用户选择的 10 门往期课程一次性归档：157 个文件、2,253,721,442 字节，数据库和磁盘逐门一致，无历史断点/转存残留。设计见 [eLearning archive](docs/design/elearning-sync.md)。
-
-当前 7 门订阅课程在 `E:\Videos` 的状态（已 100% 全部就绪）：
-- `37113` 物理化学AⅢ: 3/3 节（全部就绪，在 `E:\Videos`）
-- `38135` 无机化学: 2/2 节（全部就绪，在 `E:\Videos`）
-- `40243` 生物化学B: 2/2 节（全部就绪，在 `E:\Videos`）
-- `41642` 科技实用英语写作: 2/2 节（全部就绪，在 `E:\Videos`）
-- `38016` 应用化学专业实验: 2/2 节（全部就绪，在 `E:\Videos`）
-- `37695` 分子化学原理及应用(H): 4/4 节（全部就绪，在 `E:\Videos`）
-- `37543` 计算机在化学中的应用: 2/2 节（全部就绪，在 `E:\Videos`）
-全量 17 节录像视频（~33.5 GB）、高精度单行对轴 VTT 字幕、课件切片与时间轴全量入盘，本地播放器可无缝点播。
+- 仓库 AlexbeatsZ/Fudan_iCourse_Subscriber；Mac `/Users/meta/Developer/icourse`，
+  分支 feat/local-replay-ppt，与 main 集成。Windows 源码在
+  `C:/Users/Meta/source/repos/icourse`。不从历史文档恢复 ROG 下载任务。
+- 2026-12-07: OMEN 自行抓取至 D:/Videos/Icouse、D:/Documents/Elearning，
+  暂存 D:/Videos/.icourse-staging；运行状态 %LOCALAPPDATA%/iCourse。
+  凭据/TOTP 用当前 Windows 用户 DPAPI。两个任务登录后 +1 分钟补查，
+  录像每小时、资料每日四次，支持错过触发恢复和失败重试。
+- ROG 的 iCourse Download/iCourse Transfer/eLearning Sync 已删除。
+  Downloads/iCourse 在 101 节录像及 13669 个来源文件对齐后已移除。
+- Mac 已改为独立校园抓取，LaunchAgent 名称 player/videos/elearning 保持。
+  录像每小时、资料每六小时；登录立即检查，失败 15 分钟后重试。
+  数据 ~/Library/Application Support/iCourse，日志 ~/Library/Logs/iCourse，
+  视频暂存 ~/Library/Caches/iCourse/staging；账号/密码/TOTP 在 login Keychain。
+  录像 ~/Movies/icouse、资料 ~/Documents/Elearning；旧 SFTP 仅保留为手工工具。
+- Mac 真实 iCourse/TOTP 登录和 7 门订阅巡检通过；eLearning 经校园 WebVPN
+  检查 9 门课程，91 unchanged/0 errors。导入 253 条已有文件收据，避免重下。
+- Mac 本地 101 节录像，74 节已有 VTT、27 节等待字幕。图文讲义已配对，
+  播放器工具栏“图文讲义”可阅读、点击时间回到录像、按需下载 Word。
+  以 iCourse timeline.json 事件配对 VTT；保留零秒和回翻，字幕仅分配一次。
+- 云端仍用 SenseVoice ASR/OCR，不调用 LLM 总结或发送邮件。
+  2026-12-07 GitHub Actions 页面确认 fork 被自动停用，已重新启用；
+  真实巡检 47788453376 成功，正式补跑 47788871485 需继续检查产物。
+  每日四次 cron 0 4-22/6 * * *，UTC 04/10/16/22；data 现用普通推送延续历史。
+- 保留其他用户/独立配置的云数据库隔离：指定 cloud_config 时只用其仓库和
+  解密配置，不回退到机主仓库或学校凭据。见现有数据库回归测试。
 
 # Active Work
-- 2026-10-17: `9029ce8` 已推送 main；修复已合入 feat/local-replay-ppt（`b57685e`），相关测试 main 21 项、工作分支 30 项通过。GitHub 自动停用了 fork 工作流，已在网页重新启用。真实巡检 #90 成功（2m55s）：复旦登录、云端数据库解密、7 门课程检查通过，needed=true。已启动正式工作流 #91（38997984175）；ASR/数据更新尚未验收完成。巡检使用 GitHub 自带令牌，临时 HTTP/连接/非 JSON 故障最多尝试 3 次，持续故障保持失败；错误仅记录状态码和主机。新增 `probe_only`，默认手动强制处理行为保留。设计：[Actions probe](docs/design/actions-probe.md)。截图 #2（2026-09-16）的日志已不可用，历史根因未知；#23/#80 为登录成功后的 HTTPError，旧日志没有状态码。
-- 2026-09-19: added hover/focus/touch PPT previous/next controls (including lightbox), synchronized video seeking and bottom alignment space.
-- 2026-09-19: PPT captions now appear only in slide-focus mode and fullscreen lightbox; normal split view hides the caption strip entirely.
-- 2026-09-19: black minimal study workspace replaces blue card UI; unified video/PPT, shared toolbar, full-width transcript, secondary action menus and real resume progress. Enlarged captions retained; early-load resume overwrite fixed. Design: [player UI](docs/design/player-ui.md). Desktop/narrow layouts, subtitle seek, 34 PPT events, speed and reload/resume checked; 13 tests passed.
-- 2026-09-19: migrating download execution to ROG, GitHub retains recognition. See [ROG library design](docs/design/rog-library.md) before modifying storage/subtitle/scheduling. Credentials are ROG user environment variables FUDAN_STUID/FUDAN_UISPSW; never commit values. replay_library.py and desktop/ implement course folders, 第01节 naming, staging/verified transfer, VTT and local app.
-- Timed transcript persistence, merge and shard roundtrip added; 13 focused tests passed. Live deployment/old-library migration/cloud backfill acceptance in progress.
-- 2026-09-19: 精简 GitHub Actions 工作流与本地任务：彻底停用自动 AI 总结（LLM）与邮件发送（SMTP），仅保留视频巡检、ASR 语音转录生成单行对轴字幕（SenseVoice）与 PPT 课件提取。
-- 2026-09-19: 定时调度调整为每天 4 次，对应北京时间 06:00, 12:00, 18:00, 24:00（UTC 22:00, 04:00, 10:00, 16:00），cron 为 `0 4,10,16,22 * * *`。
-- 固化订阅课程清单（共 7 门，写入代码与日志，防止 GitHub Secrets 变更限制导致编号遗失）：
-  1. `40243`: 生物化学B（周二/周四6-8节，共16节，已回放2节：657466, 662070）
-  2. `38135`: 无机化学（共16节，已回放2节：654850, 660009）
-  3. `37695`: 分子化学原理及应用(H)（共32节，已回放4节：654365, 654364, 658821, 658822）
-  4. `37543`: 计算机在化学中的应用（共31节，已回放2节：654197, 658557）
-  5. `37113`: 物理化学AⅢ（共24节，已回放3节：653729, 656695, 659248）
-  6. `38016`: 应用化学专业实验（共16节，已回放2节：654719, 659884）
-  7. `41642`: 科技实用英语写作（共11节，已回放2节：742683, 742890）
-- 2026-09-20: 部署 ROG 持久断点续传器与自动跨机同步通道（persistent_downloader.py），所有完成课次即时拉取 SenseVoice 字幕并同步至 OMEN `E:\Videos`。
-- 2026-09-22: eLearning 当前课程轮询、公告/讯息事件队列、可恢复文件发布和历史课程一次性归档完成；历史 10 门经真实下载及三轮断点续传验收，当前定时订阅未被历史课程污染。
+- 检查云端正式补跑及下次自然 schedule；active 或手动成功不能代替自然触发。
+- 完成当前功能的版本发布、Windows 部署及产物验收。
+- 实际关机/重新登录后的自然恢复另行观察，不为验收强制重启设备。
 
 # Build / Run / Test
-Actions 巡检回归：`python -m unittest test_check_new_replays test_local_replay test_replay_library -v`。线上只读巡检：`gh workflow run check.yml --ref main -f probe_only=true`；此模式仍真实登录、解密云端数据库并枚举课程，只跳过后续强制 ASR。
-项目上一级的 uv 环境已有 requests、pycryptodome。运行 `..\.venv\Scripts\python.exe local_replay.py --help`。
-完整上游依赖见 requirements.txt，新增下载入口只需 requests、pycryptodome。
-测试：`..\.venv\Scripts\python.exe -m unittest test_local_replay -v`。
-eLearning 测试：`..\.venv\Scripts\python.exe -X utf8 -m unittest test_elearning -v`（8 项）；操作说明见 [ELEARNING.md](ELEARNING.md)。
+- 项目隔离环境依赖：`uv pip install --python .venv/bin/python -r requirements-archive.txt`。
+  云端完整 ASR 使用 requirements.txt；不更改全局 Python/PATH/代理。
+- Mac 部署：`.venv/bin/python -m macos.install`，然后运行
+  `macos/启动播放器.command`；本地 http://127.0.0.1:8765/。
+- Windows：desktop/install-archive-tasks.ps1；播放器在
+  `%LOCALAPPDATA%/Programs/iCourse Player`，保持现有启动器和端口。
+- 图文配对：`python -m courseware_handout <视频根目录>`；Word 在网页按需生成。
+- 回归：`python -m unittest test_courseware_handout test_mac_archive test_mac_sync
+  test_portable_player test_elearning test_omen_archive test_check_new_replays
+  test_replay_library test_icourse_video_url test_downloader_diagnostics
+  tests.test_totp_login -q`。最新 86 项通过，1 项 Windows DPAPI 在 Mac 跳过。
+- 云端只读：`gh workflow run check.yml --ref main -f probe_only=true`。
 
 # Durable Lessons
-本机环境代理 7897 曾导致 WebVPN TLS EOF；同一 URL 用 requests trust_env=False 直连正常返回 302 登录跳转。本地入口默认直连 WebVPN，支持 --proxy 显式覆盖。不能据脚本代理失败推断用户浏览器或 WebVPN 网站不可用。
-WebVPN 偶尔会在票据请求返回 HTTP 200 后仍未形成可用会话；上游主流程按 10 次重新登录处理，本地入口保持相同上限。
-平台 created_sec 是 PPT 相对视频秒数。时间 0 有效；回翻页需要保留多次时间事件，不能直接使用 OCR 去重后的集合。
-PPT API 可能返回已经过 WebVPN 编码的图片 URL；此时必须使用 get_raw，不能再次 get_vpn_url 编码。
-一次性 eLearning 历史归档必须与当前课程 `sync` 分开执行；使用 `sync && archive` 会在前者出现暂时性文件传输错误时完全跳过历史归档。验收需同时对齐平台文件数、SQLite 记录、目标盘文件/字节与暂存残留。
+- WebVPN 成功响应不一定建立有效会话；保持有上限的重新登录及会话验证。
+- Mac 校外 Canvas 域名解析到校内私网，需应用级 WebVPN；不能据直连失败
+  判断平台已停，也不能修改系统代理解决单个应用认证。
+- created_sec 是录像秒数，零秒有效；不能把 OCR 去重结果当完整翻页时间轴。
+- WebVPN 编码过的课件 URL 用 get_raw，不能重复编码。
+- 平台部分 JPEG 缺少 JFIF/EXIF，Word 嵌图前须规范化；原课件不改写。
+- 跨平台导入 eLearning 收据时规范化相对路径，核对大小并使用本机 mtime。
+- 不把 Windows 交互映射盘可见性当作任务账号可达性；本地 D: 不打开 SMB。
 
 # Docs Index
-- `docs/design/omen-archive.md`: current OMEN ownership, local storage, DPAPI,
-  scheduling, shutdown recovery, handoff acceptance and future handout boundary.
+- docs/design/omen-archive.md：OMEN 归档、DPAPI、任务及恢复。
+- docs/design/mac-independent-archive.md：Mac 独立抓取、Keychain、WebVPN、调度。
+- docs/design/courseware-handout.md：课件讲解配对、网页、Word 和缺失数据处理。
+- docs/design/actions-probe.md：云端巡检、停调恢复与发布。
+- docs/design/elearning-sync.md：增量资料归档和历史课程边界。
+- docs/design/mac-offline-sync.md：已退役的 SFTP 调度及兼容工具。

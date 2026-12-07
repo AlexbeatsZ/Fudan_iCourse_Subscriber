@@ -11,7 +11,8 @@ import warnings
 from src.api.webvpn import SecondFactorError, totp_code
 
 
-SECRET_FILE = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(Path(__file__).resolve().parents[1] / "local-data"))) / "rog" / "uis-totp.dpapi"
+from src.runtime.paths import data_dir
+SECRET_FILE = data_dir() / "rog" / "uis-totp.dpapi"
 
 
 def _secure_string(script: str, value: str) -> str:
@@ -29,6 +30,9 @@ def _secure_string(script: str, value: str) -> str:
 
 
 def load_totp_secret(path: Path = SECRET_FILE) -> str | None:
+    if sys.platform == "darwin" and Path(path) == SECRET_FILE:
+        from macos.credentials import load
+        return (load() or {}).get("totp")
     if os.name != "nt" or not path.is_file():
         return None
     try:

@@ -1,6 +1,6 @@
 > 2026-12-07 ownership update: OMEN now runs both campus download and
 > eLearning polling against its local D: archive. ROG scheduling and temporary
-> media are retired. Mac still replicates from OMEN. See
+> media are retired. Mac now independently polls through the university WebVPN. See
 > [OMEN archive](omen-archive.md) for the current storage, credentials, recovery
 > and acceptance contract; earlier ROG/SMB details below are historical.
 

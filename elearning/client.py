@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, unquote, urljoin, urlparse
 import requests
+import sys
+import time
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
@@ -16,6 +18,7 @@ class CanvasError(RuntimeError):
 class Client:
     def __init__(self, session=None):
         self.session = session or requests.Session()
+        self.via_vpn = False
         self.session.trust_env = False
         self.session.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
         retry = Retry(total=3, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504],
@@ -26,6 +29,17 @@ class Client:
         self.session.close()
 
     def login(self):
+        for attempt in range(3):
+            try:
+                return self._login_once()
+            except (requests.ConnectionError, requests.Timeout):
+                if attempt == 2:
+                    raise
+                self.session.cookies.clear()
+                self.via_vpn = False
+                time.sleep(3)
+
+    def _login_once(self):
         # Reuse only the university IDP primitives, not iCourse/WebVPN sessions.
         from desktop.downloader import credentials
         from src.api.webvpn import WebVPNSession
@@ -34,7 +48,12 @@ class Client:
         auth = WebVPNSession(totp_secret=load_totp_secret())
         auth.session.close()
         auth.session = self.session
-        landing = self.session.get(BASE + "/login/cas", timeout=(15, 60))
+        if sys.platform == "darwin":
+            # Canvas resolves to a campus-private address off campus. Use the
+            # existing university WebVPN, without changing any host proxy.
+            auth.login(account, password)
+            self.via_vpn = True
+        landing = self.session.get(self.transport_url(BASE + "/login/cas"), timeout=(15, 60))
         parsed = urlparse(landing.url)
         query = parse_qs(parsed.query or parsed.fragment.partition("?")[2])
         lck = query.get("lck", [""])[0]
@@ -47,17 +66,26 @@ class Client:
         ticket = auth._get_cas_ticket(token)
         if urlparse(ticket).hostname != urlparse(BASE).hostname:
             raise CanvasError("统一认证返回了非 eLearning 票据")
-        response = self.session.get(ticket, timeout=(15, 90))
+        response = self.session.get(self.transport_url(ticket), timeout=(15, 90))
         if response.status_code != 200:
             raise CanvasError("eLearning 会话建立失败")
         self.get("/api/v1/users/self/profile")
         return self
 
     def _url(self, path):
+        if self.via_vpn and urlparse(path).netloc == "webvpn.fudan.edu.cn":
+            from src.api.webvpn import get_ordinary_url
+            path = get_ordinary_url(path)
         url = urljoin(BASE + "/", path)
         parsed = urlparse(url)
         if parsed.scheme != "https" or parsed.netloc != urlparse(BASE).netloc:
             raise CanvasError("拒绝跨站 API 地址")
+        return url
+
+    def transport_url(self, url):
+        if self.via_vpn:
+            from src.api.webvpn import get_vpn_url
+            return get_vpn_url(url)
         return url
 
     def request(self, method, path, **kwargs):
@@ -65,7 +93,7 @@ class Client:
         if method != "GET":
             csrf = next((c.value for c in self.session.cookies if c.name == "_csrf_token"), "")
             headers["X-CSRF-Token"] = unquote(csrf)
-        response = self.session.request(method, self._url(path), headers=headers,
+        response = self.session.request(method, self.transport_url(self._url(path)), headers=headers,
                                         timeout=(15, 60), **kwargs)
         if response.status_code >= 400:
             raise CanvasError(f"eLearning API HTTP {response.status_code}")
@@ -136,7 +164,7 @@ class Client:
             if start:
                 headers["Range"] = f"bytes={start}-"
             try:
-                with self.session.get(url, headers=headers, stream=True, timeout=(15, 45)) as response:
+                with self.session.get(self.transport_url(self._url(url)), headers=headers, stream=True, timeout=(15, 45)) as response:
                     if response.status_code not in (200, 206):
                         raise CanvasError(f"文件下载 HTTP {response.status_code}")
                     if response.status_code == 206:
