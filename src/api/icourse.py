@@ -19,6 +19,30 @@ from src.api.webvpn import WebVPNSession, get_vpn_url
 _DATE_FROM_SUB_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 
 
+def _find_mp4_url(value):
+    """Find an MP4 URL in dict/list API payloads, including signed URLs with query strings."""
+    if isinstance(value, str):
+        return value if urlparse(value).path.lower().endswith(".mp4") else None
+    if isinstance(value, dict):
+        preferred = ("preview_url", "url", "play_url", "playurl", "video_url", "download_url")
+        for key in preferred:
+            if key in value:
+                found = _find_mp4_url(value[key])
+                if found:
+                    return found
+        for key, item in value.items():
+            if key not in preferred:
+                found = _find_mp4_url(item)
+                if found:
+                    return found
+    elif isinstance(value, list):
+        for item in value:
+            found = _find_mp4_url(item)
+            if found:
+                return found
+    return None
+
+
 def _extract_date_from_sub(sub_title: str) -> str | None:
     """Extract YYYY-MM-DD from a sub_title like "2026-03-05第6-8节"."""
     if not sub_title:
@@ -464,21 +488,12 @@ class ICourseClient:
         return payload
 
     def get_video_url(self, course_id: str, sub_id: str) -> str | None:
-        """Get a signed MP4 video URL for a specific lecture.
+        """Return a signed MP4 URL when the platform has actually released playback.
 
-        Cascades through URL sources, most- to least-preferred:
-          1. info.video_list[*].preview_url     — healthy lecture
-          2. info.playurl[*]                    — healthy alternate
-          3. info.content.playback.url          — review-gated (no extra call)
-          4. get-sub-detail content.playback.url — last resort
-
-        Sources 3 and 4 cover the school's pre-release review gate
-        (sub-info code 7001 "视频未到开放时间"), which scrubs top-level
-        video_list/playurl but leaves the URL in nested fields.  The
-        CDN itself does not enforce the gate, so a signed URL from
-        either source downloads successfully.
-
-        Returns the signed video URL string, or None if no source yields one.
+        iCourse code 7001 is a review-gate state, not proof that a URL exists.
+        Some responses retain a nested URL; others expose no playback resources
+        until replay_open_at. In the latter case return None so the downloader
+        can defer the lesson rather than trying to bypass the release schedule.
         """
         try:
             info = self.get_sub_info(course_id, sub_id)
@@ -487,61 +502,42 @@ class ICourseClient:
                   f"({type(e).__name__}); falling back to sub-detail")
             info = {}
 
-        # Get server timestamp for signing
         now = info.get("now")
         if isinstance(now, str):
             now = int(now)
 
-        # Extract base video URL from playurl dict or video_list
-        base_url = None
-
-        # Try video_list first (has preview_url without /0/ prefix)
-        video_list = info.get("video_list", {})
-        if isinstance(video_list, dict):
-            for _, v in video_list.items():
-                if isinstance(v, dict):
-                    preview = v.get("preview_url")
-                    if preview and preview.endswith(".mp4"):
-                        base_url = preview
-                        break
-
-        # Fallback: try playurl dict (has /0/ prefix, may need stripping)
+        base_url = _find_mp4_url(info.get("video_list"))
         if not base_url:
-            playurl = info.get("playurl", {})
-            if isinstance(playurl, dict):
-                for k, v in playurl.items():
-                    if k == "now":
-                        continue
-                    if isinstance(v, str) and v.endswith(".mp4"):
-                        base_url = v
-                        break
+            base_url = _find_mp4_url(info.get("playurl"))
 
-        # Review-gate fallback: nested content.playback.url is preserved
-        # even when code == 7001 scrubs the top-level fields above.
-        if not base_url:
-            playback = (info.get("content") or {}).get("playback") or {}
-            nested = playback.get("url")
-            if isinstance(nested, str) and nested.endswith(".mp4"):
-                base_url = nested
-                if not now:
-                    content_now = (info.get("content") or {}).get("now")
-                    if isinstance(content_now, (int, str)):
-                        now = int(content_now)
+        content = info.get("content")
+        if not base_url and isinstance(content, dict):
+            base_url = _find_mp4_url(content.get("playback"))
+            if base_url and not now:
+                content_now = content.get("now")
+                if isinstance(content_now, (int, str)):
+                    now = int(content_now)
 
-        # Last resort: hit get-sub-detail (gate-free) directly.
         if not base_url:
             try:
                 detail = self.get_sub_detail(course_id, sub_id)
-                content = detail.get("content", {})
-                playback = content.get("playback", {})
-                if playback and playback.get("url"):
-                    base_url = playback["url"]
+                detail_content = detail.get("content")
+                if isinstance(detail_content, dict):
+                    base_url = _find_mp4_url(detail_content.get("playback"))
+                    if not base_url:
+                        base_url = _find_mp4_url(detail_content.get("download_url"))
+                    if not base_url:
+                        base_url = _find_mp4_url(detail_content.get("file_list"))
+                    if base_url and not now:
+                        detail_now = detail_content.get("now")
+                        if isinstance(detail_now, (int, str)):
+                            now = int(detail_now)
             except Exception:
                 pass
 
         if not base_url:
-            print(f"    No video URL found for {sub_id} (tried video_list, "
-                  f"playurl, content.playback, sub_detail)")
+            print(f"    No released video URL found for {sub_id} "
+                  f"(tried video_list, playurl, content.playback, sub_detail)")
             return None
 
         return self.sign_video_url(base_url, now=now)

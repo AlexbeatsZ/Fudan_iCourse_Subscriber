@@ -1,4 +1,4 @@
-"""Store the ROG downloader's UIS TOTP seed using Windows user DPAPI."""
+"""Store the Windows downloader's UIS TOTP seed using Windows user DPAPI."""
 
 import getpass
 import os
@@ -11,7 +11,7 @@ import warnings
 from src.api.webvpn import SecondFactorError, totp_code
 
 
-SECRET_FILE = Path(__file__).resolve().parents[1] / "local-data" / "rog" / "uis-totp.dpapi"
+SECRET_FILE = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(Path(__file__).resolve().parents[1] / "local-data"))) / "rog" / "uis-totp.dpapi"
 
 
 def _secure_string(script: str, value: str) -> str:
@@ -71,14 +71,14 @@ def main() -> None:
     if os.name != "nt":
         raise SystemExit("Run this command on the Windows PC that downloads iCourse videos.")
     if not sys.stdin.isatty():
-        raise SystemExit("Open PowerShell on ROG and run the command in that terminal.")
+        raise SystemExit("Open PowerShell on the downloading PC and run the command in that terminal.")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
             value = getpass.getpass("Fudan UIS Base32 setup key (hidden): ")
         save_totp_secret(value)
     except getpass.GetPassWarning:
-        raise SystemExit("Open PowerShell on ROG and run the command in that terminal.") from None
+        raise SystemExit("Open PowerShell on the downloading PC and run the command in that terminal.") from None
     except (OSError, SecondFactorError) as error:
         raise SystemExit(str(error)) from None
     print("iCourse TOTP key saved for this Windows user.")

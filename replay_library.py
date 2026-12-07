@@ -10,29 +10,43 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tempfile
 import time
 
 from local_replay import write_json
 
 BASE = Path(__file__).resolve().parent
-RUNTIME = BASE / "local-data" / "rog"
+RUNTIME = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(BASE / "local-data"))) / "rog"
 def default_destination():
     if os.name == "nt":
         import ctypes
-        # A disconnected/guest-blocked mapped D: can raise WinError 1272 at
-        # import time, before the explicit UNC configuration can even load.
+        # Do not touch a disconnected mapped drive while importing the module.
         if ctypes.windll.kernel32.GetDriveTypeW("D:\\") in (2, 3):
-            try:
-                if Path(r"D:\Videos").exists():
-                    return r"D:\Videos"
-            except OSError:
-                pass
-    return r"\\192.168.137.1\D\Videos"
+            return r"D:\Videos\Icouse"
+        return r"\\192.168.137.1\D\Videos\Icouse"
+    return str(Path.home() / "Videos" / "iCourse")
+
+
+def default_repository():
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        return repo
+    try:
+        result = subprocess.run(
+            ["git", "config", "--get", "remote.origin.url"], cwd=BASE,
+            capture_output=True, text=True, timeout=3, check=False,
+        )
+        match = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", result.stdout.strip())
+        if match:
+            return match.group(1)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
 
 
 DEFAULT = {"destination": default_destination(), "fallback": str(Path.home()/"Downloads"/"iCourse"),
-           "repository": "AlexbeatsZ/Fudan_iCourse_Subscriber", "courses": ["40243", "38135", "37695", "37543", "37113", "38016", "41642"],
+           "repository": default_repository(), "courses": [],
            "transfer_time": "22:00", "port": 8765}
 
 
@@ -42,14 +56,23 @@ def read_json(path, default=None):
 
 def settings():
     RUNTIME.mkdir(parents=True, exist_ok=True)
-    return DEFAULT | read_json(RUNTIME/"settings.json", {})
+    config = DEFAULT | read_json(RUNTIME/"settings.json", {})
+    # A fork's Actions runner must NEVER read the original author's data branch.
+    # Local desktop users can still override the repository in settings.json.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        repo = os.environ.get("GITHUB_REPOSITORY", "")
+        if not repo:
+            raise RuntimeError("GITHUB_REPOSITORY is required in GitHub Actions")
+        config["repository"] = repo
+    return config
 
 
 @contextlib.contextmanager
-def queue_lock():
+def queue_lock(path=None):
     """OS lock releases on process exit; no stale lock after power loss."""
-    RUNTIME.mkdir(parents=True, exist_ok=True)
-    with (RUNTIME/"queue.lock").open("a+b") as f:
+    path = Path(path) if path is not None else RUNTIME/"queue.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as f:
         f.seek(0); f.write(b"0"); f.flush(); f.seek(0)
         if os.name == "nt":
             import msvcrt
@@ -91,40 +114,27 @@ def ordered_lectures(lectures):
     return list(seen.values())
 
 
-def ensure_network_share(destination=None):
+def ensure_network_share(path=None):
+    if path is None or not str(path).startswith("\\\\"):
+        return
     if os.name == "nt":
-        import subprocess
-        destination = str(destination or settings()["destination"])
-        match = re.match(r"^(\\\\[^\\]+)\\", destination)
-        if not match:
-            return  # Local storage does not require SMB authentication.
-        if os.path.isdir(destination):
-            return  # Reuse the task's existing session rather than provoking NET 1219.
         try:
             pwd = os.environ.get("OMEN_SMB_PASSWORD")
-            # Scheduled tasks can inherit stale environment values. The current
-            # user's registry is authoritative, as it is for campus credentials.
-            try:
+            if not pwd:
                 import winreg
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment") as key:
-                    pwd, _ = winreg.QueryValueEx(key, "OMEN_SMB_PASSWORD")
-            except (ImportError, OSError):
-                pass
-            user = os.environ.get("OMEN_SMB_USER", r"META-OMEN\Meta")
-            if "\\" not in user and "@" not in user:
-                user = "META-OMEN\\" + user
-            cmd = ["net", "use", match[1] + r"\IPC$"]
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment") as key:
+                        pwd, _ = winreg.QueryValueEx(key, "OMEN_SMB_PASSWORD")
+                except OSError:
+                    pass
+            user = os.environ.get("OMEN_SMB_USER", "Meta")
+            cmd = ["net", "use", r"\\192.168.137.1\IPC$"]
             if pwd:
                 cmd.extend([f"/user:{user}", pwd])
-            # NET uses the Windows console code page; its output is not UTF-8.
-            result = subprocess.run(cmd, capture_output=True, timeout=20)
-            if result.returncode:
-                error = OSError("OMEN SMB authentication failed (net use)")
-                code = re.search(rb"\d{1,5}", result.stdout + result.stderr)
-                error.net_error = int(code[0]) if code else result.returncode
-                raise error
-        except subprocess.TimeoutExpired:
-            raise OSError("OMEN SMB authentication timed out") from None
+            import subprocess
+            subprocess.run(cmd, capture_output=True, text=True)
+        except Exception:
+            pass
 
 
 def writable(root):
@@ -259,8 +269,8 @@ def subtitle_text(segments):
 
 
 def catalog(config):
-    with contextlib.suppress(OSError):
-        ensure_network_share(config["destination"])
+    from portable.player import lesson_preview
+    ensure_network_share(config["destination"])
     result = []
     for root_index, root in enumerate(roots(config)):
         try:
@@ -278,7 +288,8 @@ def catalog(config):
                 num = int(match.group(1)) if match else 0
                 meta = read_json(folder/(video.stem+".lesson.json"), {})
                 lessons.append({"number": num, "name": video.stem, "video": video.name,
-                                "subtitle": video.with_suffix(".vtt").exists(), **meta})
+                                **meta, "subtitle": video.with_suffix(".vtt").exists(),
+                                "thumbnail": lesson_preview(folder, video.stem)})
             if lessons:
                 lessons.sort(key=lambda x: (x["number"] if x["number"] > 0 else 9999, x["name"]))
                 result.append({"root": root_index, "folder": folder.name, "title": folder.name,
@@ -286,90 +297,25 @@ def catalog(config):
     return result
 
 
-def copy_size_checked(source, target):
-    """Accept an existing same-name, same-size file; preserve size conflicts."""
-    size = source.stat().st_size
+def copy_verified(source, target):
+    """Never replace unrelated content; byte-compare before clearing source."""
+    import filecmp
     target.parent.mkdir(parents=True, exist_ok=True)
-    temp = target.with_name(target.name+".transfer")
-    temp.unlink(missing_ok=True)
     if target.exists():
-        if target.is_symlink() or not target.is_file() or target.stat().st_size != size:
-            raise FileExistsError("目标不是普通文件或文件大小不同，未覆盖")
+        if not filecmp.cmp(source, target, shallow=False):
+            raise FileExistsError("目标存在不同内容，未覆盖")
         return
-    try:
-        with source.open("rb") as inp, temp.open("wb") as out:
-            shutil.copyfileobj(inp, out, 4*1024*1024)
-            out.flush(); os.fsync(out.fileno())
-        if temp.stat().st_size != size:
-            raise OSError("转存文件大小不符，保留源文件")
-        temp.replace(target)
-    except Exception:
-        with contextlib.suppress(OSError):
-            temp.unlink(missing_ok=True)
-        raise
-
-
-def remove_empty_staged_courses(fallback):
-    """Remove only empty staging folders and their regenerable course metadata."""
-    if not fallback.is_dir():
-        return
-    for source in fallback.iterdir():
-        if not source.is_dir() or source.is_symlink():
-            continue
-        contents = list(source.iterdir())
-        if not contents:
-            source.rmdir()
-        elif len(contents) == 1 and contents[0].name == "course.json" and not contents[0].is_symlink():
-            try:
-                metadata = read_json(contents[0], {})
-            except (OSError, ValueError):
-                continue
-            if isinstance(metadata, dict) and metadata.get("course_id"):
-                contents[0].unlink()
-                source.rmdir()
-    if not any(fallback.iterdir()):
-        fallback.rmdir()
-
-
-def discard_incomplete_staging(fallback):
-    """ROG downloads restart from zero; keep only completed lesson content."""
-    if not fallback.is_dir():
-        return
-    for source in fallback.iterdir():
-        if not source.is_dir() or source.is_symlink():
-            continue
-        incomplete = {p.name[:-len(".mp4.part")] for p in source.glob("*.mp4.part")}
-        incomplete.update(p.name[:-len(".mp4.json")] for p in source.glob("*.mp4.json")
-                          if not p.with_suffix("").exists())
-        incomplete.update(p.name[:-len(".lesson.json")] for p in source.glob("*.lesson.json")
-                          if not (source/(p.name[:-len(".lesson.json")]+".mp4")).exists())
-        for partial in source.rglob("*.part"):
-            if partial.is_file() and not partial.is_symlink():
-                partial.unlink()
-        for pattern in ("*.mp4.part.invalid-*", "*.mp4.json.invalid-*"):
-            for stale in source.glob(pattern):
-                if stale.is_file() and not stale.is_symlink():
-                    stale.unlink()
-        for stem in incomplete:
-            if (source/(stem+".mp4")).exists():
-                continue
-            (source/(stem+".mp4.json")).unlink(missing_ok=True)
-            (source/(stem+".lesson.json")).unlink(missing_ok=True)
-            (source/(stem+".vtt")).unlink(missing_ok=True)
-            assets = source/(stem+".assets")
-            if assets.is_dir() and not assets.is_symlink():
-                if not assets.resolve().is_relative_to(fallback.resolve()):
-                    raise ValueError("课件暂存路径越界")
-                shutil.rmtree(assets)
-        for assets in source.glob("*.assets"):
-            if assets.is_dir() and not assets.is_symlink() and not any(assets.iterdir()):
-                assets.rmdir()
+    temp = target.with_name(target.name+".transfer")
+    with source.open("rb") as inp, temp.open("wb") as out:
+        shutil.copyfileobj(inp, out, 4*1024*1024)
+        out.flush(); os.fsync(out.fileno())
+    if not filecmp.cmp(source, temp, shallow=False):
+        raise OSError("转存校验失败，保留暂存文件")
+    temp.replace(target)
 
 
 def transfer(config):
     target_root, fallback = roots(config)
-    discard_incomplete_staging(fallback)
-    remove_empty_staged_courses(fallback)
     if not writable(target_root):
         print("网络盘不可达，视频继续保留在下载文件夹", flush=True)
         return 0
@@ -391,22 +337,13 @@ def transfer(config):
             if assets.exists():
                 files += [p for p in assets.rglob("*") if p.is_file() and not p.name.endswith((".part", ".tmp"))]
             for file in files:
-                destination = target/file.relative_to(source)
-                if file.name == stem+".mp4.json" and destination.exists():
-                    destination.with_name(destination.name+".transfer").unlink(missing_ok=True)
-                    saved = read_json(destination, {})
-                    if not (isinstance(saved, dict) and saved.get("complete")
-                            and saved.get("total") == (source/(stem+".mp4")).stat().st_size):
-                        raise FileExistsError("目标视频下载记录与文件大小不符，未覆盖")
-                    continue
-                copy_size_checked(file, destination)
+                copy_verified(file, target/file.relative_to(source))
             # Every file in this lesson is durable before deleting any source file.
             for file in files:
                 file.unlink()
             if assets.exists() and not any(assets.iterdir()):
                 assets.rmdir()
             moved += 1
-    remove_empty_staged_courses(fallback)
     return moved
 
 
@@ -415,8 +352,6 @@ def run(command, only=None):
     with queue_lock():
         if command == "download":
             from desktop.downloader import download, sync_subtitles
-            discard_incomplete_staging(Path(config["fallback"]))
-            remove_empty_staged_courses(Path(config["fallback"]))
             errors = download(config, only)
             try:
                 transfer(config)
@@ -437,10 +372,24 @@ def run(command, only=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["download", "transfer", "subtitles", "status", "app", "setup"])
+    parser.add_argument("command", choices=["download", "transfer", "subtitles", "cloud", "status", "app", "setup"])
+    parser.add_argument("--config", type=Path, help="使用独立的 JSON 配置文件")
     parser.add_argument("--lesson")
     parser.add_argument("--open", action="store_true", help="在浏览器中自动打开")
     args = parser.parse_args()
+    config = None
+    if args.command == "cloud" and args.config is None:
+        parser.error("cloud 需要 --config")
+    if args.config is not None:
+        if args.command != "cloud":
+            parser.error("--config 仅适用于 cloud")
+        try:
+            config = json.loads(args.config.read_text(encoding="utf-8-sig"))
+            if not isinstance(config, dict) or not config.get("repository") or not config.get("database"):
+                raise ValueError("Config requires repository and database")
+        except (OSError, ValueError) as error:
+            parser.error("--config 必须是含 repository/database 的 JSON 对象 ("+type(error).__name__+")")
+    record_run = args.command != "cloud"
     if args.command == "app":
         from desktop.server import serve
         serve(open_browser=args.open)
@@ -448,19 +397,28 @@ def main():
         import getpass
         from desktop.downloader import save_credentials
         save_credentials(input("FUDAN_STUID: "), getpass.getpass("FUDAN_UISPSW: "))
-        print("已保存到 Windows 用户环境变量")
+        print("已保存到当前 Windows 用户的应用加密存储")
     elif args.command == "status":
         print(json.dumps(catalog(settings()), ensure_ascii=False, indent=2))
     else:
         try:
-            result = run(args.command, args.lesson)
-            write_json(RUNTIME/"last-run.json", {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "command": args.command, **result})
+            if args.command == "cloud":
+                from desktop.downloader import cloud_database
+                database = Path(config["database"])
+                with queue_lock(database.with_name(database.name + ".lock")):
+                    dbpath = cloud_database(config)
+                result = {"database": str(dbpath) if dbpath is not None else None}
+            else:
+                result = run(args.command, args.lesson)
+            if record_run:
+                write_json(RUNTIME/"last-run.json", {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "command": args.command, **result})
             print(json.dumps(result, ensure_ascii=False))
             if result.get("errors"):
                 raise SystemExit(1)
         except Exception as e:
             # Request exceptions can embed signed URLs. Never persist them.
-            write_json(RUNTIME/"last-run.json", {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "command": args.command, "error": type(e).__name__})
+            if record_run:
+                write_json(RUNTIME/"last-run.json", {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "command": args.command, "error": type(e).__name__})
             print("任务未完成，请检查设置或网络 ("+type(e).__name__+")")
             raise SystemExit(1)
 

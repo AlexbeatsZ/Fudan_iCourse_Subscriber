@@ -143,10 +143,10 @@ class WebVPNSession:
     _totp_secret: str | None = None
 
     def __init__(self, *, totp_secret: str | None = None):
+        self._totp_secret = totp_secret
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": config.USER_AGENT})
         self.logged_in = False
-        self._totp_secret = totp_secret
 
     def login(self, student_id: str = None, password: str = None) -> bool:
         """Execute the full 7-step IDP authentication flow.
@@ -588,8 +588,7 @@ class WebVPNSession:
             )
         if not challenge.get("requestNumber") or not challenge.get("authChainCode"):
             raise SecondFactorError("TOTP challenge is missing its authentication context")
-        secret = config.TOTP_SECRET if self._totp_secret is None else self._totp_secret
-        code = totp_code(secret)
+        code = totp_code(config.TOTP_SECRET if self._totp_secret is None else self._totp_secret)
         base = get_vpn_url(config.IDP_BASE) if via_vpn else config.IDP_BASE
         origin = config.WEBVPN_BASE if via_vpn else config.IDP_BASE
         print("[Login] TOTP second factor...")
