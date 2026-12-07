@@ -8,12 +8,13 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sys
 import threading
 from urllib.parse import unquote, urlsplit
 
 
 APPLICATION = "icourse-portable-player"
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 DEFAULT_SETTINGS = {"destination": r"D:\Videos\Icouse", "port": 8765}
 MEDIA_TYPES = {".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8",
                ".json": "application/json; charset=utf-8",
@@ -181,6 +182,10 @@ def make_app(directory, port=None, extension=None):
                     else:
                         self.response({"error": "Not found"}, 404, head=head)
                 elif path == "/handout":
+                    # Embedded Python's ._pth omits the script directory.
+                    module_dir = str(Path(__file__).resolve().parent)
+                    if module_dir not in sys.path:
+                        sys.path.insert(0, module_dir)
                     from courseware_handout import serve
                     serve(self, settings(directory)["destination"], path, head)
                 elif extension and extension.get(self, path, head):

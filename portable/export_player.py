@@ -67,7 +67,7 @@ def export(destination, archive=None, runtime_directory=None):
         with ZipFile(archive) as package:
             package.extractall(destination / "runtime")
     (destination / "deployment.json").write_text(
-        json.dumps({"application": "icourse-portable-player", "version": "1.3.0",
+        json.dumps({"application": "icourse-portable-player", "version": "1.3.1",
                     "runtime": RUNTIME_VERSION, "runtime_source": RUNTIME_URL}, indent=2) + "\n", encoding="utf-8")
     print(f"Deployed: {destination}", flush=True)
 
