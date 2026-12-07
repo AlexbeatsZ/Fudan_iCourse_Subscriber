@@ -3,6 +3,16 @@
 增加 eLearning 文件增量归档：当前课程可配置定时同步，往期课程一次性归档，保留平台文件目录层级并预留通知发送接口。
 
 # Current State
+- 2026-12-07: OMEN owns campus download/eLearning polling, local archives
+  D:/Videos/Icouse and D:/Documents/Elearning; D:/Videos/.icourse-staging holds
+  resumable downloads. Runtime is %LOCALAPPDATA%/iCourse; credentials.dpapi and
+  rog/uis-totp.dpapi use this Windows user's DPAPI, without global env changes.
+  desktop/install-archive-tasks.ps1 installs only two hidden Interactive tasks:
+  logon +1 minute, hourly video and four configured daily eLearning checks, with
+  missed-trigger recovery and retries. ROG's three former archive tasks are
+  deleted; Downloads/iCourse is retired only after verified handoff. Mac still
+  copies OMEN; do not install a duplicate campus crawler there. Read
+  docs/design/omen-archive.md before changing task ownership or storage.
 上游完整克隆，基于 5492d55，工作分支 feat/local-replay-ppt 与 main 同步。origin 为 AlexbeatsZ/Fudan_iCourse_Subscriber，upstream 为 LeafCreeper/Fudan_iCourse_Subscriber。
 已移除 GitHub Actions 中的自动 AI 总结与邮件发送，仅保留 SenseVoice ASR 单行对轴字幕提取与分片入库。定时 cron 设为每日 06:00, 12:00, 18:00, 24:00 (UTC 22, 04, 10, 16)。
 本地播放器运行于 http://127.0.0.1:8765/，支持单行字幕分段（subtitle_text）与幻灯片专注模式（Z 放大/S 切换/字幕悬浮）。
@@ -51,3 +61,7 @@ WebVPN 偶尔会在票据请求返回 HTTP 200 后仍未形成可用会话；上
 平台 created_sec 是 PPT 相对视频秒数。时间 0 有效；回翻页需要保留多次时间事件，不能直接使用 OCR 去重后的集合。
 PPT API 可能返回已经过 WebVPN 编码的图片 URL；此时必须使用 get_raw，不能再次 get_vpn_url 编码。
 一次性 eLearning 历史归档必须与当前课程 `sync` 分开执行；使用 `sync && archive` 会在前者出现暂时性文件传输错误时完全跳过历史归档。验收需同时对齐平台文件数、SQLite 记录、目标盘文件/字节与暂存残留。
+
+# Docs Index
+- `docs/design/omen-archive.md`: current OMEN ownership, local storage, DPAPI,
+  scheduling, shutdown recovery, handoff acceptance and future handout boundary.

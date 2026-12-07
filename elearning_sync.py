@@ -1,5 +1,6 @@
 """List/select courses and poll eLearning into a local archive."""
 import argparse
+import os
 import json
 from pathlib import Path
 import sys
@@ -10,7 +11,7 @@ from elearning.sync import (DEFAULT, Sync, course_id, error_label, load_config, 
                             open_db, run_lock, write_json)
 
 BASE = Path(__file__).resolve().parent
-RUNTIME = BASE / "local-data" / "elearning"
+RUNTIME = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(BASE / "local-data"))) / "elearning"
 
 
 def main():
@@ -86,7 +87,7 @@ def main():
                 raise ValueError("请先运行 select --all 或 select 课程编号")
             if config["destination"].startswith("\\\\192.168.137.1\\"):
                 from replay_library import ensure_network_share
-                ensure_network_share()
+                ensure_network_share(config["destination"])
             sync = Sync(client, config, runtime)
             try:
                 result = sync.run()

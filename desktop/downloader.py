@@ -9,11 +9,133 @@ import sqlite3
 import tempfile
 import time
 import zipfile
+import traceback
 
 from local_replay import download_video, fetch_ppt, timeline, write_json
 from replay_library import (RUNTIME, read_json, course_folder, roots, writable,
                             ensure_network_share, video_complete, lesson_stem, subtitle_text,
                             ordered_lectures, catalog)
+
+
+def _redact_diagnostic_text(value):
+    """Keep useful error context without persisting credentials or signed URLs."""
+    text = str(value or "")
+    text = re.sub(r"(?i)https?://[^\s\"'<>]+", "<url:redacted>", text)
+    text = re.sub(r"(?i)(?<!<)\b(url|uri)\s*[:=]\s*\S+", r"\1=<url:redacted>", text)
+    text = re.sub(r"(?i)\bBearer\s+\S+", "Bearer <redacted>", text)
+    text = re.sub(
+        r"(?i)\b(password|passwd|pwd|secret|token|ticket|authorization|cookie|set-cookie|api[_-]?key|access[_-]?key|stuid)\b\s*[:=]\s*[^\s,;]+",
+        r"\1=<redacted>", text,
+    )
+    return text[:500]
+
+
+def _exception_diagnostic(error, stage):
+    message = _redact_diagnostic_text(error)
+    response = getattr(error, "response", None)
+    status = getattr(response, "status_code", None)
+    if not isinstance(status, int):
+        match = re.search(r"\bHTTP\s+(\d{3})\b", message, re.IGNORECASE)
+        status = int(match.group(1)) if match else None
+    frames = traceback.extract_tb(error.__traceback__) if error.__traceback__ else []
+    return {
+        "stage": stage,
+        "error_type": type(error).__name__,
+        "error_module": type(error).__module__,
+        "message": message,
+        "http_status": status,
+        "errno": getattr(error, "errno", None),
+        "stack": [
+            {"file": Path(frame.filename).name, "line": frame.lineno,
+             "function": frame.name}
+            for frame in frames[-8:]
+        ],
+    }
+
+
+def _record_download_error(*, stage, error, course_id, course_title=None,
+                           lesson_number=None, sub_id=None, lesson_title=None,
+                           retry_failures=None):
+    record = {
+        "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "course_id": str(course_id),
+        "course_title": _redact_diagnostic_text(course_title) if course_title else None,
+        "lesson_number": lesson_number,
+        "sub_id": str(sub_id) if sub_id is not None else None,
+        "lesson_title": _redact_diagnostic_text(lesson_title) if lesson_title else None,
+        **_exception_diagnostic(error, stage),
+    }
+    if retry_failures:
+        record["retry_failures"] = retry_failures
+    try:
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        log_path = RUNTIME / "download-errors.jsonl"
+        if log_path.exists() and log_path.stat().st_size >= 2 * 1024 * 1024:
+            rotated = log_path.with_name(log_path.name + ".1")
+            rotated.unlink(missing_ok=True)
+            log_path.replace(rotated)
+        with log_path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except (OSError, TypeError, ValueError) as log_error:
+        print(f"Download diagnostic log unavailable ({type(log_error).__name__})", flush=True)
+    return record
+
+
+def _sub_info_allows_url_lookup(response_data):
+    """Allow normal responses and populated 7001 review-gate payloads to be inspected."""
+    if not isinstance(response_data, dict):
+        return False
+    code = response_data.get("code")
+    if code in (0, "0"):
+        return True
+    payload = response_data.get("data")
+    return str(code) == "7001" and isinstance(payload, dict) and bool(payload)
+
+
+class PlaybackNotReady(RuntimeError):
+    def __init__(self, replay_open_at=None):
+        self.replay_open_at = int(replay_open_at) if replay_open_at is not None else None
+        super().__init__("platform still marks playback as unavailable")
+
+
+def _playback_is_pending(detail):
+    return isinstance(detail, dict) and detail.get("can_watch") in (False, 0, "0")
+
+
+def _replay_open_at(detail):
+    if not _playback_is_pending(detail):
+        return None
+    try:
+        return int(detail.get("replay_open_at"))
+    except (TypeError, ValueError):
+        return None
+
+
+def _record_download_deferred(*, course_id, course_title, lesson_number,
+                              sub_id, lesson_title, replay_open_at):
+    replay_open_at = int(replay_open_at) if replay_open_at is not None else None
+    record = {
+        "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "status": "not_ready",
+        "course_id": str(course_id),
+        "course_title": _redact_diagnostic_text(course_title) if course_title else None,
+        "lesson_number": lesson_number,
+        "sub_id": str(sub_id),
+        "lesson_title": _redact_diagnostic_text(lesson_title) if lesson_title else None,
+        "replay_open_at": replay_open_at,
+        "replay_open_at_beijing": (
+            time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(replay_open_at + 8 * 3600))
+            if replay_open_at is not None else None
+        ),
+    }
+    try:
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        with (RUNTIME / "download-deferred.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except (OSError, TypeError, ValueError) as log_error:
+        print(f"Download deferral log unavailable ({type(log_error).__name__})", flush=True)
+    return record
+
 
 
 def credentials():
@@ -29,29 +151,29 @@ def credentials():
                 pass
         values.append(value)
     if not all(values):
+        from desktop.credential_store import load_credentials
+        saved = load_credentials()
+        if saved:
+            values = [value or saved[key] for value, key in zip(values, ("account", "password"))]
+    if not all(values):
         raise RuntimeError("请先设置 FUDAN_STUID 和 FUDAN_UISPSW")
     return values
 
 
 def save_credentials(account, password):
-    import winreg
-    import ctypes
-    if not account or not password:
-        raise ValueError("账号和密码不能为空")
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
-        for name, value in (("FUDAN_STUID", account), ("FUDAN_UISPSW", password)):
-            winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
-            os.environ[name] = value
-    result = ctypes.c_size_t()
-    ctypes.windll.user32.SendMessageTimeoutW(65535, 26, 0, "Environment", 2, 1000, ctypes.byref(result))
+    from desktop.credential_store import save_credentials as save
+    save(account, password)
 
 
 def login():
     from src.api.webvpn import SecondFactorError, WebVPNSession
     from src.api.icourse import ICourseClient
+    from desktop.uis_totp import load_totp_secret
+
     account, password = credentials()
+    totp_secret = load_totp_secret()
     for attempt in range(10):
-        vpn = WebVPNSession()
+        vpn = WebVPNSession(totp_secret=totp_secret)
         vpn.session.trust_env = False
         try:
             vpn.login(account, password)
@@ -229,13 +351,36 @@ def sync_subtitles(config):
     return count
 
 
+def course_detail_with_retry(client, cid):
+    """A stale/non-JSON course response must not abort the entire subscribed batch."""
+    import requests
+    for attempt in range(3):
+        try:
+            return client, client.get_course_detail(cid)
+        except requests.exceptions.JSONDecodeError:
+            if attempt == 2:
+                client.vpn.session.close()
+                raise
+            client.vpn.session.close()
+            client = login()
+
+
 def download(config, only=None):
-    ensure_network_share()
+    try:
+        ensure_network_share(config["destination"])
+    except OSError:
+        print("目标共享暂不可达，视频先保留在本机下载目录", flush=True)
     client = login()
     errors = []
     try:
         for cid in config["courses"]:
-            detail = client.get_course_detail(cid)
+            try:
+                client, detail = course_detail_with_retry(client, cid)
+            except Exception as error:
+                errors.append(f"课程 {cid}: {type(error).__name__}")
+                _record_download_error(stage="course_detail", error=error, course_id=cid)
+                print(f"课程 {cid} 枚举未完成 ({type(error).__name__})", flush=True)
+                continue
             listing = ordered_lectures(detail["lectures"])
             for number, lecture in enumerate(listing, 1):
                 if not lecture.get("has_playback") or (only and str(lecture["sub_id"]) != only):
@@ -264,52 +409,128 @@ def download(config, only=None):
                 old = read_json(record, {})
                 if old and old.get("sub_id") != sid:
                     errors.append(f"{stem}: 课次顺序变化，保留原文件")
+                    _record_download_error(
+                        stage="lesson_identity",
+                        error=RuntimeError("lesson identity changed; refusing to overwrite existing files"),
+                        course_id=cid, course_title=detail.get("title"),
+                        lesson_number=number, sub_id=sid,
+                        lesson_title=lecture.get("sub_title"),
+                    )
                     continue
                 write_json(record, {"course_id": cid, "sub_id": sid, "number": number,
                                     "date": lecture.get("date", ""), "title": lecture.get("sub_title", "")})
                 video = folder/(stem+".mp4")
+                assets = folder/(stem+".assets")
+                stage = "video_check"
+                retry_failures = []
                 try:
                     if not video_complete(video):
                         print(f"下载 {detail['title']} {stem}", flush=True)
                         max_dl_attempts = 5
                         for dl_attempt in range(max_dl_attempts):
                             try:
+                                stage = "session_check"
                                 if not client.check_alive():
                                     print("  WebVPN 会话已过期，重新建立连接...", flush=True)
+                                    stage = "session_refresh"
                                     client = login()
+                                stage = "video_permission_check"
                                 check = client.vpn.get(client.base_url+"/courseapi/v3/portal-home-setting/get-sub-info",
                                                        params={"course_id": cid, "sub_id": sid}, timeout=30)
                                 check.raise_for_status()
-                                if check.json().get("code") != 0:
-                                    raise RuntimeError("没有课次访问权限")
+                                check_data = check.json()
+                                if not _sub_info_allows_url_lookup(check_data):
+                                    code = check_data.get("code") if isinstance(check_data, dict) else None
+                                    raise RuntimeError(f"no playback permission (API code {code})")
+                                if str(check_data.get("code")) == "7001":
+                                    stage = "playback_availability"
+                                    availability = client.get_sub_detail(cid, sid)
+                                    if _playback_is_pending(availability):
+                                        raise PlaybackNotReady(_replay_open_at(availability))
+                                stage = "video_url"
                                 url = client.get_video_url(cid, sid)
                                 if not url:
-                                    raise RuntimeError("视频未就绪")
+                                    stage = "playback_availability"
+                                    availability = client.get_sub_detail(cid, sid)
+                                    if _playback_is_pending(availability):
+                                        raise PlaybackNotReady(_replay_open_at(availability))
+                                    raise RuntimeError("video URL unavailable")
+                                stage = "video_download"
                                 download_video(client, url, video)
                                 break
+                            except PlaybackNotReady:
+                                raise
                             except Exception as dl_err:
+                                retry_failures.append({
+                                    "attempt": dl_attempt + 1,
+                                    **_exception_diagnostic(dl_err, stage),
+                                })
                                 if video_complete(video):
                                     break
                                 if dl_attempt < max_dl_attempts - 1:
-                                    print(f"  {stem} 中断 ({type(dl_err).__name__})，3秒后自动续传 (第 {dl_attempt+2}/{max_dl_attempts} 次尝试)...", flush=True)
+                                    print(f"  {stem} 中断 ({type(dl_err).__name__})，保留断点后继续下载 (第 {dl_attempt+2}/{max_dl_attempts} 次尝试)...", flush=True)
                                     time.sleep(3)
                                 else:
                                     raise
-                    assets = folder/(stem+".assets")
                     if not (assets/"timeline.json").exists():
+                        stage = "ppt_list"
                         assets.mkdir(exist_ok=True)
                         pages = timeline(client.get_ppt_list(cid, sid))
                         for i, page in enumerate(pages):
+                            stage = "ppt_image"
                             target = assets/f"{i+1:05}.jpg"
                             if not target.exists():
                                 temp = target.with_suffix(".part")
                                 temp.write_bytes(fetch_ppt(client.vpn, page["url"])); temp.replace(target)
                             page["file"] = target.name
                             page.pop("url", None)
+                        stage = "ppt_index"
                         write_json(assets/"timeline.json", pages)
+                    # Publish each completed lecture while the batch still owns its
+                    # queue lock; hours of later downloads must not delay Mac copies.
+                    from replay_library import transfer
+                    stage = "transfer"
+                    transfer(config)
+                except PlaybackNotReady as deferred:
+                    if assets.exists():
+                        for partial in assets.glob("*.part"):
+                            partial.unlink()
+                        if not any(assets.iterdir()):
+                            assets.rmdir()
+                    if not video.exists() and not video.with_suffix(".mp4.part").exists():
+                        record.unlink(missing_ok=True)
+                    _record_download_deferred(
+                        course_id=cid, course_title=detail.get("title"),
+                        lesson_number=number, sub_id=sid,
+                        lesson_title=lecture.get("sub_title"),
+                        replay_open_at=deferred.replay_open_at,
+                    )
+                    if deferred.replay_open_at is not None:
+                        release_time = time.strftime(
+                            "%Y-%m-%d %H:%M:%S",
+                            time.gmtime(deferred.replay_open_at + 8 * 3600),
+                        )
+                        message = f"{stem} 尚未开放，预计北京时间 {release_time}，下次自动检查"
+                    else:
+                        message = f"{stem} 尚未开放，下次自动检查"
+                    print(message, flush=True)
+                    continue
                 except Exception as e:
-                    errors.append(f"{stem}: {type(e).__name__}")
-                    print(f"{stem} 暂未完成，保留文件供下次重试 ({type(e).__name__})", flush=True)
+                    if assets.exists():
+                        for partial in assets.glob("*.part"):
+                            partial.unlink()
+                        if not any(assets.iterdir()):
+                            assets.rmdir()
+                    if not video.exists() and not video.with_suffix(".mp4.part").exists():
+                        record.unlink(missing_ok=True)
+                    errors.append(f"{cid}/{stem}: {type(e).__name__}")
+                    _record_download_error(
+                        stage=stage, error=e, course_id=cid,
+                        course_title=detail.get("title"), lesson_number=number,
+                        sub_id=sid, lesson_title=lecture.get("sub_title"),
+                        retry_failures=retry_failures,
+                    )
+                    print(f"{stem} 暂未完成，已保留断点与已完成文件 ({type(e).__name__})", flush=True)
     finally:
         client.vpn.session.close()
     return errors

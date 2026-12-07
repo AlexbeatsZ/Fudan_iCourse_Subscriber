@@ -17,7 +17,7 @@ import time
 from local_replay import write_json
 
 BASE = Path(__file__).resolve().parent
-RUNTIME = BASE / "local-data" / "rog"
+RUNTIME = Path(os.environ.get("ICOURSE_DATA_DIR", str(Path(os.environ["LOCALAPPDATA"]) / "iCourse") if os.name == "nt" else str(BASE / "local-data"))) / "rog"
 def default_destination():
     if os.name == "nt":
         import ctypes
@@ -114,7 +114,9 @@ def ordered_lectures(lectures):
     return list(seen.values())
 
 
-def ensure_network_share():
+def ensure_network_share(path=None):
+    if path is None or not str(path).startswith("\\\\"):
+        return
     if os.name == "nt":
         try:
             pwd = os.environ.get("OMEN_SMB_PASSWORD")
@@ -139,7 +141,7 @@ def writable(root):
     try:
         root = Path(root)
         if str(root).startswith(r"\\") or str(root).lower().startswith(("z:", "d:", "e:")):
-            ensure_network_share()
+            ensure_network_share(root)
         if not root.parent.exists():
             return False
         root.mkdir(exist_ok=True)
@@ -268,7 +270,7 @@ def subtitle_text(segments):
 
 def catalog(config):
     from portable.player import lesson_preview
-    ensure_network_share()
+    ensure_network_share(config["destination"])
     result = []
     for root_index, root in enumerate(roots(config)):
         try:
@@ -395,7 +397,7 @@ def main():
         import getpass
         from desktop.downloader import save_credentials
         save_credentials(input("FUDAN_STUID: "), getpass.getpass("FUDAN_UISPSW: "))
-        print("已保存到 Windows 用户环境变量")
+        print("已保存到当前 Windows 用户的应用加密存储")
     elif args.command == "status":
         print(json.dumps(catalog(settings()), ensure_ascii=False, indent=2))
     else:

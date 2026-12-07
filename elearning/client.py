@@ -29,8 +29,9 @@ class Client:
         # Reuse only the university IDP primitives, not iCourse/WebVPN sessions.
         from desktop.downloader import credentials
         from src.api.webvpn import WebVPNSession
+        from desktop.uis_totp import load_totp_secret
         account, password = credentials()
-        auth = WebVPNSession()
+        auth = WebVPNSession(totp_secret=load_totp_secret())
         auth.session.close()
         auth.session = self.session
         landing = self.session.get(BASE + "/login/cas", timeout=(15, 60))
