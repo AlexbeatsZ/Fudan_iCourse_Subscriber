@@ -194,6 +194,7 @@ jobs:
           UISPsw: ${{ secrets.UISPSW }}
           UIS_TOTP_SECRET: ${{ secrets.UIS_TOTP_SECRET }}
           CRAWL_TERM: ${{ secrets.CRAWL_TERM }}
+          MAX_LECTURES: '4'
         run: |
           python -u main.py
 

@@ -86,3 +86,10 @@ Real probe 47788453376 succeeded. Keep the existing four daily cron times.
 Database publication now uses the built-in github.token and a normal child
 commit of the fetched data tip. Push normally; never rewrite published history.
 Concurrent publication fails safely instead of replacing a newer subscription.
+
+## Bounded ASR publication
+Scheduled checks process at most four pending lectures per run. Single Run can
+select max_lectures (0 means all). Bound the pending list before starting audio
+prefetch so omitted lectures do not consume bandwidth or hold shutdown open.
+This lets a backlog publish completed subtitles without waiting for every course.
+The original December 7 full backfill remains valid and may continue concurrently.

@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      max_lectures:
+        description: "Maximum pending lectures to process; 0 processes all"
+        required: false
+        default: '0'
+        type: string
 
 permissions:
   contents: write
@@ -163,6 +168,7 @@ jobs:
         if: steps.subscriptions.outputs.has_courses == 'true'
         timeout-minutes: 110
         env:
+          MAX_LECTURES: ${{ inputs.max_lectures || '0' }}
           StuId: ${{ secrets.STUID }}
           UISPsw: ${{ secrets.UISPSW }}
           UIS_TOTP_SECRET: ${{ secrets.UIS_TOTP_SECRET }}

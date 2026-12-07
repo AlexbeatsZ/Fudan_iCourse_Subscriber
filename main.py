@@ -327,9 +327,13 @@ def run():
 
     try:
         all_lectures = _enumerate_lectures(client, db, reporter)
+        from src.runtime.batch import select_batch
+        batch = select_batch(all_lectures)
+        if len(batch) < len(all_lectures):
+            reporter.info(f"Processing bounded batch: {len(batch)} of {len(all_lectures)} pending lectures")
         _drive_lectures(
             client, db, scheduler, transcriber, summarizer, reporter,
-            all_lectures, email_items,
+            batch, email_items,
         )
 
     finally:
