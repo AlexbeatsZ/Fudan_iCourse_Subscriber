@@ -20,19 +20,19 @@ Mac 与 OMEN 各自定时抓取，保留各自已有资料。实现课件画面�
   录像 ~/Movies/icouse、资料 ~/Documents/Elearning；旧 SFTP 仅保留为手工工具。
 - Mac 真实 iCourse/TOTP 登录和 7 门订阅巡检通过；eLearning 经校园 WebVPN
   检查 9 门课程，91 unchanged/0 errors。导入 253 条已有文件收据，避免重下。
-- Mac 本地 101 节录像，74 节已有 VTT、27 节等待字幕。图文讲义已配对，
+- Mac 本地 101 节录像，75 节已有 VTT、26 节等待字幕。图文讲义已配对，
   播放器工具栏“图文讲义”可阅读、点击时间回到录像、按需下载 Word。
   以 iCourse timeline.json 事件配对 VTT；保留零秒和回翻，字幕仅分配一次。
 - 云端仍用 SenseVoice ASR/OCR，不调用 LLM 总结或发送邮件。
   2026-12-07 GitHub Actions 页面确认 fork 被自动停用，已重新启用；
-  真实巡检 47788453376 成功，正式补跑 47788871485 需继续检查产物。
+  真实巡检 47788453376 成功，单课 47793589011 成功发布并被 Mac/OMEN 取回；英文第7节 44 图/1343 条字幕讲义已 ready。全量补跑 47788871485 继续处理。
   每日四次 cron 0 4-22/6 * * *，UTC 04/10/16/22；data 现用普通推送延续历史。
 - 保留其他用户/独立配置的云数据库隔离：指定 cloud_config 时只用其仓库和
   解密配置，不回退到机主仓库或学校凭据。见现有数据库回归测试。
 
 # Active Work
 - 检查云端正式补跑及下次自然 schedule；active 或手动成功不能代替自然触发。
-- 完成当前功能的版本发布、Windows 部署及产物验收。
+- campus-archive-v1.3.2 已发布；Mac/OMEN 共享播放器 1.3.1 已部署，Windows 讲义 HTTP 200。
 - 实际关机/重新登录后的自然恢复另行观察，不为验收强制重启设备。
 
 # Build / Run / Test
