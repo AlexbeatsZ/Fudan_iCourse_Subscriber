@@ -78,3 +78,11 @@ friend's 10-27 lecture were both dropped this way).
 `Database.get_unprocessed_lectures`: other failures keep the three-attempt
 limit; `no_video` is retried on every run until 7 days after the lecture date,
 then skipped. Keep these three call sites on the same helper.
+
+## December 7 recovery
+The fork was automatically disabled again after the November 11 schedule. The
+Actions UI explicitly reported this, and re-enabling returned Actions Enabled.
+Real probe 47788453376 succeeded. Keep the existing four daily cron times.
+Database publication now uses the built-in github.token and a normal child
+commit of the fetched data tip. Push normally; never rewrite published history.
+Concurrent publication fails safely instead of replacing a newer subscription.

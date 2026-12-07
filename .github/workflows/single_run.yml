@@ -179,7 +179,7 @@ jobs:
           DB_PASSWORD_PREVIOUS: ${{ secrets.DB_PASSWORD_PREVIOUS }}
           DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ ! -f data/icourse.db ]; then
             echo "No database file, skipping."
@@ -232,6 +232,10 @@ jobs:
           if [ -z "$expected" ] || ! git show FETCH_HEAD:data/subscriptions.json > data/subscriptions.json 2>/dev/null; then
             python "$GITHUB_WORKSPACE/scripts/write_subscriptions.py" data/subscriptions.json
           fi
+          if [ -n "$expected" ]; then
+            git update-ref refs/heads/data "$expected"
+            git read-tree "$expected"
+          fi
           git add data/
           git commit -q -m "chore: update encrypted database (sharded v2)"
-          git push --force-with-lease="refs/heads/data:${expected}" origin data
+          git push origin data

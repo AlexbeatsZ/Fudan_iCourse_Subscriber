@@ -207,7 +207,7 @@ jobs:
           # Resolved from data/subscriptions.json by the earlier step.
           DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ ! -f data/icourse.db ]; then
             echo "No database file, skipping."
@@ -240,7 +240,7 @@ jobs:
             DEPLOY_DB=data/remote.db
           fi
 
-          # Re-shard the merged DB and stage to a clean tree for force-push.
+          # Re-shard, then publish as a normal child of the current data tip.
           rm -rf data/sharded_out
           mkdir -p data/sharded_out
           python scripts/db_shard.py shard "$DEPLOY_DB" data/sharded_out
@@ -265,7 +265,11 @@ jobs:
           if [ -z "$expected" ] || ! git show FETCH_HEAD:data/subscriptions.json > data/subscriptions.json 2>/dev/null; then
             python "$GITHUB_WORKSPACE/scripts/write_subscriptions.py" data/subscriptions.json
           fi
+          if [ -n "$expected" ]; then
+            git update-ref refs/heads/data "$expected"
+            git read-tree "$expected"
+          fi
           git add data/
           git commit -q -m "chore: update encrypted database (sharded v2)"
           # A concurrent frontend edit must not be silently overwritten.
-          git push --force-with-lease="refs/heads/data:${expected}" origin data
+          git push origin data
