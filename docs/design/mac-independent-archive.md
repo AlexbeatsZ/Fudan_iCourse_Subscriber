@@ -27,7 +27,8 @@ workers run at login and check all subscribed items. Video checks hourly;
 eLearning checks every six hours; errors retry after 15 minutes. Sleep pauses
 execution naturally; wake and login recover overdue checks. Worker controls
 pause/resume/retry in the local player. Pause terminates the child while keeping
-validated partial downloads; per-kind OS locks prevent concurrent writers.
+validated partial downloads. SIGTERM also forwards termination through cleanup
+to the active child before the worker exits; per-kind OS locks prevent concurrent writers.
 The downloader's queue lock and eLearning journal lock add command-level safety.
 Completed campus checks refresh cloud subtitles and courseware alignment models.
 No automatic station message, email or generated summary is sent.

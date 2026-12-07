@@ -34,6 +34,12 @@ class MacArchiveTests(unittest.TestCase):
                 self.assertIs(client.login(),client)
                 self.assertEqual(login.call_count,2)
         finally:client.close()
+    def test_shutdown_during_active_run_terminates_child(self):
+        process=Mock();process.poll.return_value=None
+        with tempfile.TemporaryDirectory() as tmp,patch.object(archive,'RUNTIME',Path(tmp)),patch.object(archive,'controls',return_value={}),patch.object(archive.subprocess,'Popen',return_value=process),patch.object(archive.time,'sleep',side_effect=SystemExit(0)):
+            with self.assertRaises(SystemExit):archive.run_once('elearning')
+            process.terminate.assert_called_once()
+            process.wait.assert_called_once_with(timeout=15)
     def test_paused_worker_does_not_spawn(self):
         with tempfile.TemporaryDirectory() as tmp,patch.object(archive,'RUNTIME',Path(tmp)),patch.object(archive,'controls',return_value={'paused':True}),patch.object(archive.subprocess,'Popen') as spawn:
             self.assertFalse(archive.run_once('elearning'))

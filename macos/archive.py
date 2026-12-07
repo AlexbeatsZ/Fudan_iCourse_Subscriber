@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import signal
 import sys
 import time
 
@@ -90,6 +91,10 @@ def watch(kind):
 
 
 def main():
+    def stop(_signum, _frame):
+        # SystemExit passes through run_once's finally and stops its child.
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, stop)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kind", choices=list(INTERVALS))
     parser.add_argument("--watch", action="store_true")
