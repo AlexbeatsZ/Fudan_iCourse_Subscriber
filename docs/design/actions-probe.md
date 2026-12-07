@@ -93,3 +93,10 @@ select max_lectures (0 means all). Bound the pending list before starting audio
 prefetch so omitted lectures do not consume bandwidth or hold shutdown open.
 This lets a backlog publish completed subtitles without waiting for every course.
 The original December 7 full backfill remains valid and may continue concurrently.
+
+## Schedule registration and hour-boundary load
+After restoring the fork, register cron as 17 4,10,16,22 * * *. This preserves
+four runs per day at six-hour intervals but moves them seventeen minutes after
+the previous hour. GitHub documents elevated scheduling load at hour boundaries,
+including delayed or dropped jobs. Beijing times are06:17/12:17/18:17/00:17.
+Require a real schedule event for acceptance; manual dispatch is insufficient.
