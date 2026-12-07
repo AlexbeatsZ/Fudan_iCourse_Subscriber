@@ -100,3 +100,11 @@ four runs per day at six-hour intervals but moves them seventeen minutes after
 the previous hour. GitHub documents elevated scheduling load at hour boundaries,
 including delayed or dropped jobs. Beijing times are06:17/12:17/18:17/00:17.
 Require a real schedule event for acceptance; manual dispatch is insufficient.
+
+## December 7 acceptance boundary at 10:30 UTC
+Single Run47793589011 succeeded, published data7acfd7e4 as a normal child of
+7143bf7d, and Mac/OMEN each fetched the new subtitle. English lesson7 now has
+44screens/1343VTTcues and a ready handout. Full backfill47788871485 continues.
+No new schedule event was observed through10:30UTC, including after registering
+minute17. Natural trigger recovery remains unverified; workflow active status
+and the successful dispatch are not evidence of a natural schedule run.
