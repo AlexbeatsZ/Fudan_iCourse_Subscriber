@@ -1,5 +1,7 @@
 # Swiss course library and archive paths
 
+> Historical desktop UI. Mac and OMEN now use [Material 3](md3-player.md) exclusively. The deployment instructions below predate independent archiving.
+
 Shared Swiss direction: paper `#f2f1ed`, ink `#171717`, vermilion `#f34225`,
 divider `#d4d4ce`, secondary surface `#e7e7e0`, muted text `#60605b`.
 Dark appearance: paper `#151716`, ink `#f1f0e8`, accent `#ff654a`,

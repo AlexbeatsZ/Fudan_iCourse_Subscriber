@@ -5,7 +5,10 @@ and eLearning files. OMEN and ROG need not be online. Existing videos remain in
 `~/Movies/icouse`; materials remain in `~/Documents/Elearning`.
 
 Run `macos/启动播放器.command` to open `http://127.0.0.1:8765/`.
-**独立抓取状态** shows campus check results and pause/resume/retry controls.
+The Material 3 toolbar opens **课程资料** for local files, campus check results
+and pause/resume/retry controls. To refresh only the player, run
+`.venv/bin/python -m macos.build` followed by
+`launchctl kickstart -k gui/$(id -u)/com.meta.icourse.player` in the checkout.
 Video checks run hourly; eLearning checks every six hours. Login checks recover
 missed work, and failures retry after 15 minutes. Normal sleep is allowed.
 

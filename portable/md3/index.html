@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f9fe">
+  <meta name="color-scheme" content="light dark">
+  <meta name="darkreader-lock">
+  <title>iCourse · 本地课堂</title>
+  <script src="/md3/theme.js"></script>
+  <link rel="stylesheet" href="/md3/md3.css">
+  <script src="/md3/md3.js" type="module"></script>
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+    <symbol id="i-school" viewBox="0 0 24 24"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3 1 9l11 6 9-4.91V17h2V9L12 3z"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></symbol>
+    <symbol id="i-dark" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+    <symbol id="i-handout" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24"><path d="M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+    <symbol id="i-subtitles" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM4 12h4v2H4v-2zm10 6H4v-2h10v2zm6 0h-4v-2h4v2zm0-4H10v-2h10v2z"/></symbol>
+    <symbol id="i-slides" viewBox="0 0 24 24"><path d="M10 8v8l5-4-5-4zm9-5H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></symbol>
+  </svg>
+
+  <header class="top-app-bar">
+    <button class="icon-button drawer-toggle" id="drawerToggle" aria-label="打开课程导航" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+    <a class="brand" href="/"><span class="brand-icon"><svg><use href="#i-school"/></svg></span><span class="brand-text">iCourse<small>本地课堂</small></span></a>
+    <label class="search-bar"><svg><use href="#i-search"/></svg><input id="searchInput" type="search" autocomplete="off" placeholder="搜索课程、课次或日期" aria-label="搜索课程、课次或日期"><kbd aria-hidden="true">/</kbd></label>
+    <div class="app-bar-actions">
+      <button class="tonal-button compact" id="materialsButton" aria-label="课程资料与同步" title="课程资料与同步" hidden><svg><use href="#i-folder"/></svg><span>课程资料</span></button>
+      <label class="theme-field" title="外观主题"><svg><use href="#i-dark"/></svg><select id="themeSelect" aria-label="外观主题"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+      <button class="icon-button" id="settingsButton" aria-label="播放器设置" title="播放器设置"><svg><use href="#i-settings"/></svg></button>
+    </div>
+  </header>
+
+  <div class="scrim" id="drawerScrim" hidden></div>
+  <div class="layout">
+    <nav class="nav-drawer" id="navDrawer" aria-label="课程">
+      <div class="drawer-headline">课程</div>
+      <div id="courseNav"></div>
+      <div class="drawer-footer"><span id="libraryCount"></span><span id="libraryPath" class="path"></span></div>
+    </nav>
+
+    <main class="content">
+      <section class="hero" id="hero" aria-live="polite"><div class="hero-skeleton"></div></section>
+      <div class="status-card" id="catalogStatus" role="status" hidden></div>
+
+      <section id="courseSection" aria-labelledby="courseTitle">
+        <div class="section-header"><div><h2 id="courseTitle">全部课程</h2><span id="courseCount" class="supporting"></span></div></div>
+        <div class="card-grid" id="courseGrid"><div class="card skeleton"></div><div class="card skeleton"></div><div class="card skeleton"></div></div>
+      </section>
+
+      <section id="lessonSection" aria-labelledby="lessonTitle">
+        <div class="section-header">
+          <div><h2 id="lessonTitle">最新课次</h2><span id="lessonCount" class="supporting"></span></div>
+          <div class="chip-set" id="lessonChips">
+            <div class="chip-set" role="radiogroup" aria-label="排序" id="sortChips">
+              <button class="filter-chip" role="radio" data-sort="order" aria-checked="true"><svg><use href="#i-check"/></svg>课次顺序</button>
+              <button class="filter-chip" role="radio" data-sort="recent" aria-checked="false"><svg><use href="#i-check"/></svg>最新录制</button>
+            </div>
+            <button class="filter-chip" data-filter="started" aria-pressed="false"><svg><use href="#i-check"/></svg>已开始</button>
+            <button class="filter-chip" data-filter="subtitles" aria-pressed="false"><svg><use href="#i-check"/></svg>有字幕</button>
+          </div>
+        </div>
+        <div class="card-grid" id="lessonGrid"></div>
+        <div class="empty-state" id="emptyState" hidden></div>
+      </section>
+    </main>
+  </div>
+
+  <button class="fab" id="refreshButton"><svg><use href="#i-refresh"/></svg><span>刷新课程库</span></button>
+
+  <div class="menu" id="cardMenu" role="menu" hidden>
+    <button role="menuitem" data-menu="play"><svg><use href="#i-play"/></svg>播放</button>
+    <button role="menuitem" data-menu="restart"><svg><use href="#i-replay"/></svg>从头播放</button>
+    <button role="menuitem" data-menu="handout"><svg><use href="#i-handout"/></svg>图文讲义</button>
+  </div>
+
+  <dialog id="playerDialog" class="fullscreen-dialog" aria-labelledby="playerTitle">
+    <header class="player-bar">
+      <button class="icon-button" id="closePlayer" aria-label="返回课程库" title="返回课程库 (Esc)"><svg><use href="#i-back"/></svg></button>
+      <div class="player-bar-title"><span id="playerCourse" class="label"></span></div>
+      <button class="tonal-button compact" id="handoutButton" title="在新窗口打开图文讲义"><svg><use href="#i-handout"/></svg><span>图文讲义</span></button>
+    </header>
+    <div class="player-layout">
+      <div class="player-main">
+        <div class="projection" id="projection">
+          <div class="video-stage" id="videoStage"><video id="video" controls playsinline preload="metadata"></video><div id="playerMessage" class="player-message" role="status" hidden></div></div>
+          <figure class="slide-pane" id="slidePane">
+            <div class="slide-header"><span id="slideCaption" class="label">暂无课件</span><button class="icon-button small" id="zoomSlide" aria-label="全屏课件 (Z)" title="全屏课件 (Z)"><svg><use href="#i-open"/></svg></button></div>
+            <div class="slide-frame" id="slideFrame" title="点击切换主屏">
+              <img id="slide" alt="当前课件">
+              <button class="slide-arrow prev" id="slidePrev" aria-label="上一页课件" title="上一页课件" disabled><svg><use href="#i-left"/></svg></button>
+              <button class="slide-arrow next" id="slideNext" aria-label="下一页课件" title="下一页课件" disabled><svg><use href="#i-right"/></svg></button>
+            </div>
+            <div class="slide-caption" id="slideCaptionBox"><p id="slideSubtitle"></p></div>
+          </figure>
+        </div>
+        <div class="player-info">
+          <h1 id="playerTitle"></h1>
+          <p class="supporting"><span id="playerMeta"></span> · <time id="sessionClock">0:00</time></p>
+        </div>
+        <div class="player-controls">
+          <div class="button-group">
+            <button class="tonal-button" id="previousLesson" title="上一节 ([)"><svg><use href="#i-prev"/></svg>上一节</button>
+            <button class="filled-button" id="nextLesson" title="下一节 (])">下一节<svg><use href="#i-next"/></svg></button>
+          </div>
+          <div class="segmented" role="group" aria-label="主屏 (S)">
+            <button id="focusVideo" aria-pressed="true"><svg><use href="#i-check"/></svg>视频优先</button>
+            <button id="focusSlide" aria-pressed="false"><svg><use href="#i-check"/></svg>课件优先</button>
+          </div>
+          <label class="select-field" title="倍速"><span>倍速</span><select id="speed" aria-label="倍速"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label>
+          <label class="switch-field"><input id="autoplay" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span><span>自动连播</span></label>
+          <div class="icon-group">
+            <button class="icon-button outlined" id="restartLesson" aria-label="从头播放" title="从头播放"><svg><use href="#i-replay"/></svg></button>
+            <button class="icon-button outlined" id="pipButton" aria-label="画中画 (P)" title="画中画 (P)"><svg><use href="#i-pip"/></svg></button>
+            <button class="icon-button outlined" id="videoFullscreen" aria-label="视频全屏 (F)" title="视频全屏 (F)"><svg><use href="#i-fullscreen"/></svg></button>
+            <button class="icon-button outlined" id="playbackMenuButton" aria-label="播放设置" title="播放设置" aria-haspopup="true" aria-expanded="false"><svg><use href="#i-tune"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <aside class="side-card">
+        <div class="tabs" role="tablist" aria-label="课次内容">
+          <button class="tab" role="tab" id="cuesTab" aria-controls="cuesPanel" aria-selected="true"><svg><use href="#i-subtitles"/></svg><span>字幕</span><small id="cueCount"></small></button>
+          <button class="tab" role="tab" id="pagesTab" aria-controls="pagesPanel" aria-selected="false"><svg><use href="#i-slides"/></svg><span>课件</span><small id="pageCount"></small></button>
+          <button class="tab" role="tab" id="lessonsTab" aria-controls="lessonsPanel" aria-selected="false"><svg><use href="#i-library"/></svg><span>课次</span><small id="lessonTabCount"></small></button>
+        </div>
+        <div class="tab-panel" id="cuesPanel" role="tabpanel" aria-labelledby="cuesTab"></div>
+        <div class="tab-panel" id="pagesPanel" role="tabpanel" aria-labelledby="pagesTab" hidden></div>
+        <div class="tab-panel" id="lessonsPanel" role="tabpanel" aria-labelledby="lessonsTab" hidden></div>
+        <p class="side-hint supporting">点击字幕或课件跳转播放</p>
+      </aside>
+    </div>
+
+    <div class="menu settings-menu" id="playbackMenu" role="dialog" aria-label="播放设置" hidden>
+      <label class="menu-row"><span>字幕偏移</span><span class="number-field"><input id="offset" type="number" value="0" step="0.5" aria-label="字幕偏移秒数"><span>秒</span></span></label>
+      <div class="menu-row"><span>高度对齐</span>
+        <div class="segmented small" role="group" aria-label="高度对齐">
+          <button id="alignVideo" aria-pressed="true"><svg><use href="#i-check"/></svg>以视频为准</button>
+          <button id="alignSlide" aria-pressed="false"><svg><use href="#i-check"/></svg>以课件为准</button>
+        </div>
+      </div>
+      <div class="key-help supporting">
+        <div><kbd>空格</kbd> 播放 / 暂停</div><div><kbd>←</kbd><kbd>→</kbd> 快退 / 快进 5 秒</div>
+        <div><kbd>↑</kbd><kbd>↓</kbd> 音量 · <kbd>M</kbd> 静音</div><div><kbd>F</kbd> 视频全屏 · <kbd>P</kbd> 画中画</div>
+        <div><kbd>S</kbd> 切换主屏 · <kbd>Z</kbd> 全屏课件</div><div><kbd>[</kbd><kbd>]</kbd> 上一节 / 下一节</div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="lightbox" class="lightbox" aria-labelledby="lightboxCaption">
+    <header class="lightbox-bar">
+      <button class="icon-button" id="closeLightbox" aria-label="关闭 (Esc / Z)" title="关闭 (Esc / Z)"><svg><use href="#i-close"/></svg></button>
+      <strong id="lightboxCaption">课件原图</strong>
+      <button class="icon-button" id="lightboxPip" aria-label="画中画" title="画中画"><svg><use href="#i-pip"/></svg></button>
+    </header>
+    <div class="lightbox-body">
+      <img id="lightboxImage" alt="全屏课件">
+      <button class="slide-arrow prev" id="lightboxPrev" aria-label="上一页课件" title="上一页课件" disabled><svg><use href="#i-left"/></svg></button>
+      <button class="slide-arrow next" id="lightboxNext" aria-label="下一页课件" title="下一页课件" disabled><svg><use href="#i-right"/></svg></button>
+    </div>
+    <div class="lightbox-subtitle"><p id="lightboxSubtitle"></p></div>
+  </dialog>
+
+  <dialog id="archiveDialog" class="basic-dialog archive-dialog" aria-labelledby="archiveTitle">
+    <div class="archive-heading">
+      <h2 id="archiveTitle">课程资料与同步</h2>
+      <button class="text-button" id="closeArchive">关闭</button>
+    </div>
+    <div id="syncStatus" class="sync-status">
+      <section data-sync="videos"><h3>课程录像</h3></section>
+      <section data-sync="elearning"><h3>eLearning 资料</h3></section>
+    </div>
+    <div class="archive-heading">
+      <h3 id="materialsPath">eLearning 课程资料</h3>
+      <button class="text-button" id="materialsUp" hidden>上一级</button>
+    </div>
+    <div id="materialsList" class="materials-list" aria-live="polite"></div>
+  </dialog>
+
+  <dialog id="settingsDialog" class="basic-dialog" aria-labelledby="settingsTitle">
+    <form id="settingsForm" method="dialog">
+      <svg class="dialog-icon"><use href="#i-settings"/></svg>
+      <h2 id="settingsTitle">播放器设置</h2>
+      <label class="text-field"><span>视频目录</span><input name="destination" required autocomplete="off" spellcheck="false"></label>
+      <p class="supporting">只读取该目录下已有的课程录像、字幕和课件，不会移动或修改文件。</p>
+      <div class="dialog-actions"><button type="button" class="text-button" id="cancelSettings">取消</button><button class="text-button" id="saveSettings">保存</button></div>
+    </form>
+  </dialog>
+
+  <div class="snackbar" id="toast" role="status" popover="manual"></div>
+</body>
+</html>

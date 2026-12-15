@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import threading
 import unittest
@@ -10,7 +11,9 @@ from urllib.parse import quote
 from urllib.request import Request, ProxyHandler, build_opener
 
 from portable import player
-from portable.export_player import player_html
+from portable.export_player import copy_md3, export
+
+MD3 = Path(__file__).parent / "portable" / "md3"
 
 
 class PortablePlayerTests(unittest.TestCase):
@@ -58,6 +61,7 @@ class PortablePlayerTests(unittest.TestCase):
     def test_library_identities_and_timed_assets(self):
         with self.get("/api/library") as response:
             library = json.load(response)
+        self.assertFalse(library["archiveControls"])
         course = library["courses"][0]
         self.assertEqual((course["root"], course["folder"]), (0, "Course"))
         self.assertEqual([lesson["number"] for lesson in course["lessons"]], [1, 2])
@@ -130,12 +134,59 @@ class PortablePlayerTests(unittest.TestCase):
             self.assertEqual(response.read(), b"video still")
 
     def test_export_keeps_playback_and_removes_remote_operations(self):
-        source = (Path(__file__).parent / "desktop" / "index.html").read_text(encoding="utf-8")
-        html = player_html(source)
-        for required in ("last_played", "projection_alignment", "originalCues", "lightbox-next", "onended", "requestPictureInPicture"):
+        runtime = self.root / "runtime"
+        runtime.mkdir()
+        (runtime / "python.exe").touch()
+        destination = self.root / "portable"
+        export(destination, runtime_directory=runtime)
+        self.assertFalse((destination / "app" / "index.html").exists())
+        self.assertEqual(json.loads((destination / "deployment.json").read_text())["version"], player.VERSION)
+        ui = destination / "app" / "md3"
+        html = (ui / "index.html").read_text(encoding="utf-8") + (ui / "md3.js").read_text(encoding="utf-8")
+        for required in ("last_played", "projection_alignment", "originalCues", "lightboxNext", "ended", "requestPictureInPicture"):
             self.assertIn(required, html)
-        for absent in ("/api/run", 'id="download"', 'name="password"', "FUDAN_UISPSW", "管理课程"):
+        for absent in ("/api/run", 'id="download"', 'name="password"', "FUDAN_UISPSW", "管理课程", "经典界面"):
             self.assertNotIn(absent, html)
+
+    def test_md3_is_the_only_front_end(self):
+        copy_md3(self.root)
+        self.assertFalse((self.root / "app" / "index.html").exists())
+        for path in ("/md3", "/md3/"):
+            with self.get(path) as response:
+                self.assertEqual(response.url, self.base + "/")
+        with self.get("/") as response:
+            self.assertIn("text/html", response.headers["Content-Type"])
+            self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])
+            self.assertIn("/md3/md3.js", response.read().decode("utf-8"))
+        with self.get("/favicon.ico") as response:
+            self.assertEqual(response.headers["Content-Type"], "image/svg+xml")
+        for name, kind in (("md3.js", "javascript"), ("md3.css", "text/css"), ("theme.js", "javascript")):
+            with self.get("/md3/" + name) as response:
+                self.assertIn(kind, response.headers["Content-Type"])
+                self.assertIn("style-src 'self'", response.headers["Content-Security-Policy"])
+        for path in ("/classic/", "/index.html", "/md3/index.js", "/md3/%2e%2e/settings.json", "/md3/../player.py"):
+            with self.assertRaises(HTTPError) as raised:
+                self.get(path)
+            self.assertEqual(raised.exception.code, 404)
+            raised.exception.close()
+
+    def test_md3_page_contract(self):
+        html = (MD3 / "index.html").read_text(encoding="utf-8")
+        script = (MD3 / "md3.js").read_text(encoding="utf-8")
+        assets = html + script + (MD3 / "md3.css").read_text(encoding="utf-8") + (MD3 / "theme.js").read_text(encoding="utf-8")
+        # The CSP forbids inline styles and the player works offline.
+        self.assertNotRegex(html, r"\sstyle=|<style")
+        self.assertNotRegex(assets, r"https?://|@import|url\(")
+        ids = set(re.findall(r'id="([^"]+)"', html))
+        used = set(re.findall(r"\$\('([A-Za-z]+)'\)", script))
+        used |= {p + d for p in ("slide", "lightbox") for d in ("Prev", "Next")}
+        used |= {t + s for t in ("cues", "pages", "lessons") for s in ("Tab", "Panel")}
+        self.assertFalse(used - ids, "md3.js references missing elements")
+        # Same browser storage as the classic page, so progress carries over.
+        for key in ("progress/", "duration/", "offset/", "'last_played'", "'playback_speed'",
+                    "'autoplay_next'", "'slide_focus'", "'projection_alignment'", "icourse-handout-seek"):
+            self.assertIn(key, script)
+        self.assertIn("'icourse_theme'", (MD3 / "theme.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

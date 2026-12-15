@@ -30,7 +30,11 @@ Mac 与 OMEN 各自定时抓取，保留各自已有资料。实现课件画面�
 - 保留其他用户/独立配置的云数据库隔离：指定 cloud_config 时只用其仓库和
   解密配置，不回退到机主仓库或学校凭据。见现有数据库回归测试。
 
-- campus-archive-v1.3.3 发布包包含最终调度与验收记录；Mac/OMEN 共享播放器 1.3.1 已部署，Windows 讲义 HTTP 200。
+- 2026-12-15 播放器 1.5.0 已部署 Mac 与 OMEN。唯一界面 Material 3 在 /，
+  旧 /md3/ 书签跳至 /。共用 portable/md3，构建至 app/md3，删除旧 app/index.html。
+  两端各 7 门 112 节。Mac 顶栏“课程资料”含 eLearning 浏览与独立抓取控制。
+  仅更新 Mac 播放器时运行 .venv/bin/python -m macos.build 后执行
+  launchctl kickstart -k gui/$(id -u)/com.meta.icourse.player，不重启抓取任务。
 
 # Active Work
 - 截至 2026-12-07 10:30 UTC，重新启用/重新登记后仍未观察到新 schedule；
@@ -48,7 +52,7 @@ Mac 与 OMEN 各自定时抓取，保留各自已有资料。实现课件画面�
 - 回归：`python -m unittest test_courseware_handout test_mac_archive test_mac_sync
   test_portable_player test_elearning test_omen_archive test_check_new_replays
   test_replay_library test_icourse_video_url test_downloader_diagnostics
-  tests.test_totp_login -q`。最新 86 项通过，1 项 Windows DPAPI 在 Mac 跳过。
+  tests.test_totp_login -q`。最新 90 项通过，1 项 Windows DPAPI 在 Mac 跳过。
 - 云端只读：`gh workflow run check.yml --ref main -f probe_only=true`。
 
 # Durable Lessons
@@ -68,3 +72,5 @@ Mac 与 OMEN 各自定时抓取，保留各自已有资料。实现课件画面�
 - docs/design/actions-probe.md：云端巡检、停调恢复与发布。
 - docs/design/elearning-sync.md：增量资料归档和历史课程边界。
 - docs/design/mac-offline-sync.md：已退役的 SFTP 调度及兼容工具。
+- docs/design/md3-player.md：便携播放器 Material 3 前端、CSP、共用存储键。
+- docs/design/portable-player.md、player-ui.md、swiss-player.md：便携部署及历史界面说明。

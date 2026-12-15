@@ -14,11 +14,21 @@ from urllib.parse import unquote, urlsplit
 
 
 APPLICATION = "icourse-portable-player"
-VERSION = "1.3.1"
+VERSION = "1.5.0"
 DEFAULT_SETTINGS = {"destination": r"D:\Videos\Icouse", "port": 8765}
 MEDIA_TYPES = {".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8",
                ".json": "application/json; charset=utf-8",
                ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+# Only serve allowlisted local Material 3 assets.
+MD3_ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/favicon.ico": ("icon.svg", "image/svg+xml"),
+    "/md3/md3.css": ("md3.css", "text/css; charset=utf-8"),
+    "/md3/md3.js": ("md3.js", "text/javascript; charset=utf-8"),
+    "/md3/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
+}
+MD3_POLICY = ("default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; "
+              "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
 def read_json(path, default):
@@ -98,13 +108,15 @@ def make_app(directory, port=None, extension=None):
                 f"127.0.0.1:{self.server.server_port}",
                 f"localhost:{self.server.server_port}")
 
-        def response(self, body, status=200, content_type="application/json; charset=utf-8", head=False):
+        def response(self, body, status=200, content_type="application/json; charset=utf-8", head=False, headers=None):
             if not isinstance(body, bytes):
                 body = json.dumps(body, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             if not head:
                 self.wfile.write(body)
@@ -171,10 +183,18 @@ def make_app(directory, port=None, extension=None):
                 elif path == "/api/library":
                     cfg = settings(directory)
                     self.response({"courses": catalog(cfg), "settings": cfg, "token": token,
+                                   "archiveControls": bool(extension),
                                    "configured": True, "running": False, "last": {}}, head=head)
-                elif path == "/":
-                    self.response((directory / "app" / "index.html").read_bytes(),
-                                  content_type="text/html; charset=utf-8", head=head)
+                elif path in ("/md3", "/md3/"):
+                    self.response(b"", 302, "text/plain; charset=utf-8", head, {"Location": "/"})
+                elif path in MD3_ASSETS:
+                    name, kind = MD3_ASSETS[path]
+                    target = directory / "app" / "md3" / name
+                    if target.is_file():
+                        self.response(target.read_bytes(), content_type=kind, head=head,
+                                      headers={"Content-Security-Policy": MD3_POLICY, "X-Content-Type-Options": "nosniff"})
+                    else:
+                        self.response({"error": "Not found"}, 404, head=head)
                 elif path.startswith("/media/"):
                     target = self.media_path(path)
                     if target:

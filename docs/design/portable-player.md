@@ -1,11 +1,12 @@
 # Portable local player
 
 ## Scope and deployment
-- OMEN playback is independent of the development checkout. Deployment: `C:\Portable Programs\iCourse Player`.
-- Keep the established desktop/index.html playback UI: media seeking, subtitle/PPT timeline, focus/lightbox, PiP, keyboard shortcuts, speed, autoplay and resume.
+- OMEN playback is independent of the development checkout. Deployment: `%LOCALAPPDATA%\Programs\iCourse Player` (1.5.0).
+- Keep the Material 3 playback controls: media seeking, subtitle/PPT timeline, focus/lightbox, PiP, keyboard shortcuts, speed, autoplay and resume.
 - Standalone server and exporter: `portable/player.py`, `portable/export_player.py`. Python standard library only; bundle official Python 3.13.16 Windows x64 embeddable runtime. No installed Python, virtual environment, account, AI/model dependency or remote download worker is needed.
-- Export the current shared UI and replace only management/credential settings with refresh and video-directory settings. Fail export if these UI anchors change, so a future redesign cannot silently produce a broken player.
-- Download, transfer, subtitle generation and eLearning remain ROG/cloud responsibilities. The portable player reads existing media and does not create scheduled tasks or change environment variables.
+- The single Material 3 page at `/` ships from `app/md3/`. See [md3-player.md](md3-player.md). Preview bookmarks redirect to the root.
+- Update an existing deployment while stopped. Replace `app/player.py`, `app/md3/`, README and deployment metadata, remove the generated `app/index.html` and retain settings, launcher, runtime and data.
+- OMEN archives files independently. The player reads existing media and has no scheduled tasks or download worker.
 
 ## Storage and identity
 - Default library: `D:\Videos\Icouse`. Read existing course directories, MP4, VTT, lesson metadata, `.assets/timeline.json` and slide images without copying or editing them.

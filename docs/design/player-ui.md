@@ -1,5 +1,7 @@
 # Player presentation
 
+> Historical desktop UI. Mac and OMEN now use [Material 3](md3-player.md) exclusively. The deployment instructions below predate independent archiving.
+
 - Local entry: desktop/index.html, served fresh by desktop/server.py. Keep video, PPT, transcript, speed, offset, PiP, resume and lesson navigation working.
 - The 2026-10-30 library redesign uses Swiss typography, paper #f2f1ed, ink #171717, vermilion #f34225 and real course stills. Dark and system appearances use #151716 / #f1f0e8 / #ff654a. See [Swiss library](swiss-player.md). The video/PPT projection workspace stays dark.
 - Library uses a searchable course grid, observed-progress filters and a clear resume action; course detail shows real saved position. Progress bars appear only after video duration has been observed. Never invent chapter titles or completion percentages.

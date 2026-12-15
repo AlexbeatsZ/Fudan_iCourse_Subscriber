@@ -8,7 +8,7 @@ from unittest.mock import patch
 from urllib.request import build_opener, ProxyHandler, Request
 from urllib.error import HTTPError
 
-from macos import sync, manifest, app
+from macos import sync, manifest, app, build
 from portable.player import make_app
 
 
@@ -139,19 +139,28 @@ class MacSyncTests(unittest.TestCase):
     def test_material_api_host_token_and_path_boundaries(self):
         (self.runtime/'app').mkdir()
         (self.runtime/'app'/'index.html').write_text('Player')
+        original = (self.runtime/'settings.json').read_bytes()
+        with patch.object(build, 'RUNTIME', self.runtime):
+            build.build()
+        self.assertFalse((self.runtime/'app'/'index.html').exists())
+        self.assertEqual((self.runtime/'settings.json').read_bytes(),original)
         (self.materials/'x.pdf').write_bytes(b'PDF')
         with patch.object(app,'RUNTIME',self.runtime):
             server=make_app(self.runtime,port=0,extension=app.Extension())
             thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
             opener=build_opener(ProxyHandler({})); url='http://127.0.0.1:'+str(server.server_port)
             try:
+                with opener.open(url+'/') as response: self.assertIn(b'materialsButton',response.read())
                 with opener.open(url+'/api/materials') as response: self.assertEqual(json.load(response)['files'][0]['name'],'x.pdf')
                 for path in ['/materials/../settings.json','/materials/%2e%2e/settings.json','/materials/.secret']:
                     with self.assertRaises(HTTPError) as error: opener.open(url+path)
                     self.assertEqual(error.exception.code,404); error.exception.close()
                 with self.assertRaises(HTTPError) as error: opener.open(Request(url+'/api/sync',data=b'{"kind":"videos","action":"retry"}',headers={'Content-Type':'application/json'}))
                 self.assertEqual(error.exception.code,403); error.exception.close()
-                with opener.open(url+'/api/library') as response: token=json.load(response)['token']
+                with opener.open(url+'/api/library') as response:
+                    library=json.load(response)
+                    self.assertTrue(library['archiveControls'])
+                    token=library['token']
                 with opener.open(Request(url+'/api/sync',data=b'{"kind":"videos","action":"pause"}',headers={'Content-Type':'application/json','X-Course-Token':token})) as response: self.assertTrue(json.load(response)['ok'])
                 self.assertTrue(sync.controls('videos')['paused'])
             finally:
