@@ -361,7 +361,11 @@ def run(command, only=None):
             try:
                 sync_subtitles(config)
             except Exception as e:
-                errors.append("字幕同步: "+type(e).__name__)
+                import traceback
+                frames = traceback.extract_tb(e.__traceback__)
+                trace = " > ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-6:])
+                code = getattr(e, "winerror", None) or getattr(e, "errno", None)
+                errors.append(f"字幕同步: {type(e).__name__} ({code}) {trace}")
             return {"errors": errors}
         if command == "transfer":
             return {"transferred": transfer(config)}

@@ -18,27 +18,27 @@ Mac 与 OMEN 各自定时抓取，保留各自已有资料。实现课件画面�
   数据 ~/Library/Application Support/iCourse，日志 ~/Library/Logs/iCourse，
   视频暂存 ~/Library/Caches/iCourse/staging；账号/密码/TOTP 在 login Keychain。
   录像 ~/Movies/icouse、资料 ~/Documents/Elearning；旧 SFTP 仅保留为手工工具。
-- Mac 真实 iCourse/TOTP 登录和 7 门订阅巡检通过；eLearning 经校园 WebVPN
+- 12 月 7 日 Mac 真实 iCourse/TOTP 登录和 7 门订阅巡检通过；eLearning 经校园 WebVPN
   检查 9 门课程，91 unchanged/0 errors。导入 253 条已有文件收据，避免重下。
-- Mac 本地 101 节录像，75 节已有 VTT、26 节等待字幕。图文讲义已配对，
+- 2026-12-17 两端均有 114 节录像、114 份 VTT 与讲义，当前资料 98 份，含历史共 260 份。
   播放器工具栏“图文讲义”可阅读、点击时间回到录像、按需下载 Word。
   以 iCourse timeline.json 事件配对 VTT；保留零秒和回翻，字幕仅分配一次。
 - 云端仍用 SenseVoice ASR/OCR，不调用 LLM 总结或发送邮件。
   2026-12-07 GitHub Actions 页面确认 fork 被自动停用，已重新启用；
-  真实巡检 47788453376 成功，单课 47793589011 成功发布并被 Mac/OMEN 取回；英文第7节 44 图/1343 条字幕讲义已 ready。全量补跑 47788871485 继续处理。
-  每日四次 cron 17 4,10,16,22 * * *，UTC 04:17/10:17/16:17/22:17；data 现用普通推送延续历史。
+  真实巡检 47788453376 成功，单课 47793589011 成功发布并被 Mac/OMEN 取回；英文第7节 44 图/1343 条字幕讲义已 ready。后续恢复情况见 Active Work。
+  每日四次 cron 17 4-22/6 * * *，UTC 04:17/10:17/16:17/22:17；data 现用普通推送延续历史。
 - 保留其他用户/独立配置的云数据库隔离：指定 cloud_config 时只用其仓库和
   解密配置，不回退到机主仓库或学校凭据。见现有数据库回归测试。
 
 - 2026-12-15 播放器 1.5.0 已部署 Mac 与 OMEN。唯一界面 Material 3 在 /，
   旧 /md3/ 书签跳至 /。共用 portable/md3，构建至 app/md3，删除旧 app/index.html。
-  两端各 7 门 112 节。Mac 顶栏“课程资料”含 eLearning 浏览与独立抓取控制。
+  部署当日两端各 7 门 112 节。Mac 顶栏“课程资料”含 eLearning 浏览与独立抓取控制。
   仅更新 Mac 播放器时运行 .venv/bin/python -m macos.build 后执行
   launchctl kickstart -k gui/$(id -u)/com.meta.icourse.player，不重启抓取任务。
 
 # Active Work
-- 截至 2026-12-07 10:30 UTC，重新启用/重新登记后仍未观察到新 schedule；
-  云端单课端到端通过，不能据此宣称自然调度已验收。全量补跑 47788871485 尚在进行。
+- 12 月 7 至 10 日有自然触发，随后再次停调。12 月 17 日重登记等价 cron，待观察新 schedule。
+  云端补跑 50107752988 独立于本地验收，可用 gh run view 查询。旧全量补跑 47788871485 已失败。
 - 实际关机/重新登录后的自然恢复另行观察，不为验收强制重启设备。
 
 # Build / Run / Test
@@ -52,13 +52,14 @@ Mac 与 OMEN 各自定时抓取，保留各自已有资料。实现课件画面�
 - 回归：`python -m unittest test_courseware_handout test_mac_archive test_mac_sync
   test_portable_player test_elearning test_omen_archive test_check_new_replays
   test_replay_library test_icourse_video_url test_downloader_diagnostics
-  tests.test_totp_login -q`。最新 90 项通过，1 项 Windows DPAPI 在 Mac 跳过。
+  tests.test_totp_login -q`。加入 test_asr_batch 后 Mac 96 项通过，1 项 Windows DPAPI 跳过。
 - 云端只读：`gh workflow run check.yml --ref main -f probe_only=true`。
 
 # Durable Lessons
 - WebVPN 成功响应不一定建立有效会话；保持有上限的重新登录及会话验证。
-- Mac 校外 Canvas 域名解析到校内私网，需应用级 WebVPN；不能据直连失败
-  判断平台已停，也不能修改系统代理解决单个应用认证。
+- Mac 优先直连 Canvas，连接或认证上下文失败时再用应用级 WebVPN。后者可能破坏 OBS 下载签名。
+- OMEN 普通权限任务读取 cloud.db 和 cloud-version.json。发布和回滚需继承目标目录 ACL。
+- 本地缺字幕时用 ffprobe 时长核对学校时间轴，云端 ASR 仍优先。不完整的平台字幕不写入。
 - created_sec 是录像秒数，零秒有效；不能把 OCR 去重结果当完整翻页时间轴。
 - WebVPN 编码过的课件 URL 用 get_raw，不能重复编码。
 - 平台部分 JPEG 缺少 JFIF/EXIF，Word 嵌图前须规范化；原课件不改写。

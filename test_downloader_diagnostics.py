@@ -9,6 +9,27 @@ import desktop.downloader as downloader
 
 
 class DownloaderDiagnosticsTests(unittest.TestCase):
+    def test_campus_subtitles_require_coverage_and_preserve_existing(self):
+        from unittest.mock import Mock
+        client = Mock()
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            downloader, "_video_duration", return_value=6000
+        ):
+            video = Path(directory) / "lesson.mp4"
+            dest = video.with_suffix(".vtt")
+            segments = [dict(start_ms=t, end_ms=t, text="word")
+                        for t in range(0, 6000000, 300000)]
+            for bad in [None, [], segments[:3], segments[6:], segments[:2] + segments[-2:]]:
+                client.get_transcript_segments.return_value = bad
+                self.assertFalse(downloader.fill_missing_subtitle(client, "1", video))
+                self.assertFalse(dest.exists())
+            client.get_transcript_segments.return_value = segments
+            self.assertTrue(downloader.fill_missing_subtitle(client, "1", video))
+            self.assertEqual(dest.read_text().count("-->"), len(segments))
+            dest.write_text("already here")
+            self.assertFalse(downloader.fill_missing_subtitle(client, "1", video))
+            self.assertEqual(dest.read_text(), "already here")
+
     def test_review_gate_allows_populated_7001_payload_for_url_lookup(self):
         self.assertTrue(downloader._sub_info_allows_url_lookup({"code": 0, "data": {}}))
         self.assertTrue(downloader._sub_info_allows_url_lookup({

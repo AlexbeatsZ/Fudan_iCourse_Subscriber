@@ -75,8 +75,10 @@ def probe(config):
                         try:
                             lectures = client.get_course_detail(cid)["lectures"]
                         except Exception as error:
+                            if transient_error(error):
+                                raise  # Let main retry with a fresh authenticated session.
                             raise RuntimeError(
-                                f"课程 {cid} 无法读取：请确认 COURSE_IDS 和课程访问权限"
+                                f"课程 {cid} 无法读取 ({type(error).__name__})，请检查课程权限或平台状态"
                             ) from error
                         for lecture in ordered_lectures(lectures):
                             if not lecture.get("has_playback"):

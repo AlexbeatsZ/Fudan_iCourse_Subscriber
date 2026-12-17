@@ -38,6 +38,15 @@ def http_error(status, url=API_URL, headers=None):
 
 
 class ReplayProbeTests(unittest.TestCase):
+    def test_course_timeout_reaches_retry_loop_and_closes_session(self):
+        client = Mock()
+        client.get_course_detail.side_effect = requests.Timeout("private")
+        with (patch.object(check, "login", return_value=client),
+              patch.object(check, "cloud_database", return_value=":memory:"),
+              self.assertRaises(requests.Timeout)):
+            check.probe({"courses": ["1"]})
+        client.vpn.session.close.assert_called_once()
+
     def test_manifest_only_branch_is_a_fresh_database_and_needs_processing(self):
         client = Mock()
         responses = mocked_data_archive({"subscriptions.json": '{"course_ids":["1"]}'})

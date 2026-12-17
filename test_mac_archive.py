@@ -7,6 +7,31 @@ from macos import archive
 from src.runtime.paths import data_dir
 
 class MacArchiveTests(unittest.TestCase):
+    def test_canvas_direct_first_then_clean_vpn_on_missing_context(self):
+        from elearning.client import Client, MissingLoginContext
+        from unittest.mock import call
+        client = Client()
+        self.addCleanup(client.close)
+        client.session.cookies.set("test", "stale")
+        with patch("sys.platform", "darwin"), patch("elearning.client.time.sleep"), patch.object(
+            client, "_login_once", side_effect=[MissingLoginContext(), client]
+        ) as login:
+            self.assertIs(client.login(), client)
+        self.assertEqual(login.call_args_list, [call(via_vpn=False), call(via_vpn=True)])
+        self.assertFalse(client.session.cookies)
+
+    def test_canvas_windows_stays_direct(self):
+        from elearning.client import Client
+        import requests
+        from unittest.mock import call
+        client = Client()
+        self.addCleanup(client.close)
+        with patch("sys.platform", "win32"), patch("elearning.client.time.sleep"), patch.object(
+            client, "_login_once", side_effect=[requests.Timeout(), client]
+        ) as login:
+            client.login()
+        self.assertEqual(login.call_args_list, [call(via_vpn=False)] * 2)
+
     def test_platform_data_directory(self):
         with patch.dict('os.environ',{},clear=True),patch('sys.platform','darwin'):
             self.assertEqual(data_dir(),Path.home()/'Library/Application Support/iCourse')

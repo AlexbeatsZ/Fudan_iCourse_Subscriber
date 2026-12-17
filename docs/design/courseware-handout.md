@@ -37,3 +37,12 @@ its pages. Validate the live player handout, Word download and seek round-trip.
 The standard-library portable player can read handouts independently. Word export
 is offered only where python-docx and Pillow are present; never display a download
 control that only fails because the embedded portable runtime lacks packages.
+
+## December 17 local subtitle fallback
+Check advertised campus segments only for a missing VTT. Measure the local
+recording with ffprobe. Skip unavailable duration, gaps over 20 minutes or
+an ending outside 90 percent to duration plus five seconds. Equal timestamps
+from whole-second rounding get a one-second display interval. The cloud ASR
+sync still replaces this provisional track. Video transfer continues when
+the optional campus timeline is missing. For truncated tracks run SenseVoice
+against the full local recording and verify consumed audio before publication.

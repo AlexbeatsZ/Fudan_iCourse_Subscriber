@@ -5,7 +5,10 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -192,6 +195,22 @@ def login():
             time.sleep(3)
 
 
+def _publish_cache(source, destination):
+    # Windows preserves the ACL on a same-volume rename. A Python
+    # private temp directory created via elevated SSH can exclude the user's
+    # limited scheduled task. Stage beside the destination to inherit its ACL.
+    if os.name != "nt":
+        source.replace(destination)
+        return
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as pending:
+        staged = Path(pending.name)
+    try:
+        shutil.copyfile(source, staged)
+        staged.replace(destination)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def cloud_database(config):
     """Return the decrypted cloud DB, or None before the first database upload.
 
@@ -200,7 +219,6 @@ def cloud_database(config):
     """
     import requests
     import gzip
-    import shutil
     from src.data.crypto_box import (decrypt, is_gzip, is_sqlite,
                                      password_candidates)
     from src.data.sharder import load_index, reassemble_database
@@ -315,16 +333,57 @@ def cloud_database(config):
         if cache.exists():
             shutil.copyfile(cache, previous)
         try:
-            result.replace(cache)
-            pending_version.replace(version_path)
+            _publish_cache(result, cache)
+            _publish_cache(pending_version, version_path)
         except OSError:
             if previous.exists():
-                previous.replace(cache)
+                _publish_cache(previous, cache)
             else:
                 cache.unlink(missing_ok=True)
             raise
         config["_needs_rekey"] = needs_rekey
         return cache
+
+
+def _video_duration(video):
+    probe = shutil.which("ffprobe")
+    if not probe and sys.platform == "darwin":
+        # launchd does not normally include Homebrew in PATH.
+        probe = next((p for p in ("/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe")
+                      if Path(p).is_file()), None)
+    if not probe:
+        return None
+    output = subprocess.check_output(
+        [probe, "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", str(video)], timeout=20, stderr=subprocess.DEVNULL)
+    return float(output)
+
+
+def fill_missing_subtitle(client, sid, video):
+    """Use a complete campus timeline while waiting for cloud ASR."""
+    from src.data.transcripts import official_transcript_usable
+    dest = video.with_suffix(".vtt")
+    if dest.exists():
+        return False
+    duration = _video_duration(video)
+    if not duration or duration <= 0:
+        return False
+    segments = client.get_transcript_segments(sid)
+    if not official_transcript_usable(segments, duration_hint_s=duration):
+        return False
+    # The platform rounds timestamps to seconds, including short words.
+    cues = [dict(seg, end_ms=seg["end_ms"] + 1000)
+            if seg["start_ms"] == seg["end_ms"] else seg for seg in segments]
+    last = max(seg["end_ms"] for seg in cues)
+    if not 0.90 * duration <= last / 1000 <= duration + 5:
+        return False
+    content = subtitle_text(cues)
+    if "-->" not in content:
+        return False
+    pending = dest.with_suffix(".vtt.tmp")
+    pending.write_text(content, encoding="utf-8")
+    pending.replace(dest)
+    return True
 
 
 def sync_subtitles(config):
@@ -489,6 +548,12 @@ def download(config, only=None):
                             page.pop("url", None)
                         stage = "ppt_index"
                         write_json(assets/"timeline.json", pages)
+                    try:
+                        if fill_missing_subtitle(client, sid, video):
+                            print(f"{stem} 已补齐平台字幕", flush=True)
+                    except Exception as exc:
+                        # Optional fallback must not block the recording or cloud ASR.
+                        print(f"{stem} 平台字幕暂不可用 ({type(exc).__name__})", flush=True)
                     # Publish each completed lecture while the batch still owns its
                     # queue lock; hours of later downloads must not delay Mac copies.
                     from replay_library import transfer

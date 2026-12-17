@@ -41,6 +41,7 @@ import time
 import json
 from typing import TYPE_CHECKING, Optional
 
+from src.data.transcripts import official_transcript_usable
 from src.ai import bucketer
 from src.pipeline.ppt_pipeline import PPTPipeline
 from src.ai.transcriber import IncompleteAudioError, NoAudioStreamError
@@ -250,30 +251,7 @@ class LectureRunner:
                 )
         return True
 
-    @staticmethod
-    def _official_transcript_usable(segments: list[dict] | None,
-                                    max_gap_minutes: int = 20,
-                                    duration_hint_s: int = 0) -> bool:
-        """True if the official transcript is complete enough to use.
-
-        Looks for a >``max_gap_minutes`` hole in three places: before the
-        first segment (head truncation), between segments, and — when a
-        duration hint is known (the last PPT screenshot offset, a lower
-        bound on lecture length) — after the last segment (tail
-        truncation)."""
-        if not segments:
-            return False
-        max_gap_ms = max_gap_minutes * 60_000
-        if segments[0]["start_ms"] > max_gap_ms:
-            return False
-        prev_end = segments[0]["end_ms"]
-        for seg in segments[1:]:
-            if seg["start_ms"] - prev_end > max_gap_ms:
-                return False
-            prev_end = max(prev_end, seg["end_ms"])
-        if duration_hint_s and duration_hint_s * 1000 - prev_end > max_gap_ms:
-            return False
-        return True
+    _official_transcript_usable = staticmethod(official_transcript_usable)
 
     def _get_transcript(self, existing: dict | None, course_id: str,
                         sub_id: str) -> tuple[Optional[str], Optional[list]]:

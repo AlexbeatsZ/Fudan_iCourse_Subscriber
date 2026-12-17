@@ -25,3 +25,9 @@ Windows task uses configuration times (default 00:00, 06:00, 12:00, 18:00 local 
 
 ## Cross-platform archive root
 Normalize the archive root once at Sync construction so resolved destination paths and the root share the same identity (macOS temporary-directory aliases otherwise break history publication). ROG authenticates the configured UNC server before creating Sync. Mac receives all current and historical archive files independently; deletions are not propagated.
+
+## December 17 access
+OMEN stays direct. Mac tries direct CAS before the off-campus WebVPN fallback.
+Signed OBS redirects can fail through WebVPN even with a valid Canvas listing.
+Never mark a failed download as current. Compare the active course list and
+file counts separately from historical journal entries.

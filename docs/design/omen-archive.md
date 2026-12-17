@@ -56,3 +56,12 @@ code. Do not copy another platform's authentication, IDs or time offset behavior
 The next requested feature is screen/courseware image plus original timed speech
 handouts. Classroom-camera input is later and independently selectable; it is not
 part of this host migration.
+
+## December 17 cache access
+An elevated SSH run published both cloud cache files from a private temporary
+directory. On OMEN Python 3.12.12, owner Administrators and OWNER RIGHTS left
+the limited task unable to read the version file. Stage the decrypted database,
+version and rollback copy beside the destination on Windows before replacement.
+Keep the parent private to the user. For old inaccessible caches, check parent
+ACLs first and restore inheritance only for cloud.db and cloud-version.json.
+Verify with the actual Limited task.

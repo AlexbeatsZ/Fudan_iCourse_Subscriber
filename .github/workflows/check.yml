@@ -3,7 +3,7 @@ name: iCourse Check
 on:
   schedule:
     # 每天北京时间 06:17, 12:17, 18:17, 00:17；错开 GitHub 整点调度高峰
-    - cron: "17 4,10,16,22 * * *"
+    - cron: "17 4-22/6 * * *"
   workflow_dispatch:
     inputs:
       probe_only:

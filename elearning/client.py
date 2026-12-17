@@ -15,6 +15,10 @@ class CanvasError(RuntimeError):
     """Safe error text: never includes signed URLs, cookies or credentials."""
 
 
+class MissingLoginContext(CanvasError):
+    """Canvas did not redirect to the expected CAS login."""
+
+
 class Client:
     def __init__(self, session=None):
         self.session = session or requests.Session()
@@ -31,16 +35,16 @@ class Client:
     def login(self):
         for attempt in range(3):
             try:
-                return self._login_once()
-            except (requests.ConnectionError, requests.Timeout):
+                return self._login_once(via_vpn=sys.platform == "darwin" and attempt > 0)
+            except (requests.ConnectionError, requests.Timeout, requests.exceptions.RetryError, MissingLoginContext):
                 if attempt == 2:
                     raise
                 self.session.cookies.clear()
                 self.via_vpn = False
                 time.sleep(3)
 
-    def _login_once(self):
-        # Reuse only the university IDP primitives, not iCourse/WebVPN sessions.
+    def _login_once(self, *, via_vpn):
+        self.via_vpn = False
         from desktop.downloader import credentials
         from src.api.webvpn import WebVPNSession
         from desktop.uis_totp import load_totp_secret
@@ -48,9 +52,9 @@ class Client:
         auth = WebVPNSession(totp_secret=load_totp_secret())
         auth.session.close()
         auth.session = self.session
-        if sys.platform == "darwin":
-            # Canvas resolves to a campus-private address off campus. Use the
-            # existing university WebVPN, without changing any host proxy.
+        if via_vpn:
+            # WebVPN may invalidate signed OBS redirects. Prefer direct Canvas
+            # when reachable, but keep the off-campus fallback on macOS.
             auth.login(account, password)
             self.via_vpn = True
         landing = self.session.get(self.transport_url(BASE + "/login/cas"), timeout=(15, 60))
@@ -59,7 +63,7 @@ class Client:
         lck = query.get("lck", [""])[0]
         entity = query.get("entityId", [BASE])[0]
         if not lck or entity != BASE:
-            raise CanvasError("未取得 eLearning 统一认证上下文")
+            raise MissingLoginContext("未取得 eLearning 统一认证上下文")
         chain, request_type = auth._query_auth_methods(lck, entity)
         encrypted = auth._encrypt_password(password, auth._get_public_key())
         token = auth._auth_execute(account, encrypted, lck, entity, chain, request_type)

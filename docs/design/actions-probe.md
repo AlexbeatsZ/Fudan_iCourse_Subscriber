@@ -108,3 +108,11 @@ Single Run47793589011 succeeded, published data7acfd7e4 as a normal child of
 No new schedule event was observed through10:30UTC, including after registering
 minute17. Natural trigger recovery remains unverified; workflow active status
 and the successful dispatch are not evidence of a natural schedule run.
+
+## December 17 recovery
+Scheduled runs resumed December 7 through December 10. No later natural run
+was observed before this repair. Re-register the same four UTC triggers with
+17 4-22/6 * * *. Verify from a new schedule event. Run 50107752988 failed on
+the first course and passed discovery on retry. The original exception category
+was lost. Propagate transient course errors into the existing retry loop and
+include the exception type for other failures without exposing URLs.

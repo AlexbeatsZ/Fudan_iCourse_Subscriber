@@ -39,10 +39,18 @@ logins, complete 7-course replay enumeration and 9-course eLearning pass, journa
 adoption, existing media preservation, no SSH in worker commands, live player and
 LaunchAgent arguments. A real reboot is a separate physical observation.
 
-## Campus-private Canvas address
+## Historical off-campus Canvas address (December 7)
 On the Mac, elearning.fudan.edu.cn resolves to 10.108.70.66 outside the
 campus. Direct CAS times out. Use the existing WebVPN login and encode only
 validated Canvas URLs for requests, pagination and downloads. IDP primitives
 remain shared; Windows direct access stays compatible. This changes only the
 application transport and never the host proxy. Real Mac pass: all 9 courses,
 91 unchanged files, zero downloads and errors after journal adoption.
+
+## December 17 Canvas transport
+Try direct CAS first. A direct request now reaches Canvas and its signed OBS
+redirect. WebVPN returned SignatureDoesNotMatch for three current attachments.
+When a network failure or a missing CAS context prevents direct login, clear
+session state and try WebVPN within the same three-attempt budget. Preserve
+TLS checks and host validation. Never retry explicit credential rejection as
+a missing context or change host networking.
