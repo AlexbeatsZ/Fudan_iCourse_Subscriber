@@ -75,7 +75,7 @@ class ReplayProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             original = root/"old.db"
-            with sqlite3.connect(original) as db:
+            with contextlib.closing(sqlite3.connect(original)) as db, db:
                 db.execute("CREATE TABLE course (id TEXT)")
                 db.execute("INSERT INTO course VALUES ('1')")
             blob = crypto_box.encrypt(
@@ -90,7 +90,7 @@ class ReplayProbeTests(unittest.TestCase):
                 config = {"repository": "owner/repo"}
                 result = downloader.cloud_database(config)
                 self.assertTrue(config["_needs_rekey"])
-                with sqlite3.connect(result) as db:
+                with contextlib.closing(sqlite3.connect(result)) as db:
                     self.assertEqual(db.execute("SELECT id FROM course").fetchone()[0], "1")
 
     def run_main(self, output, outcomes):
