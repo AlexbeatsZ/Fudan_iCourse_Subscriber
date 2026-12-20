@@ -73,9 +73,19 @@ class DownloaderDiagnosticsTests(unittest.TestCase):
             self.assertEqual(saved["course_id"], "37695")
             self.assertEqual(saved["lesson_number"], 25)
             self.assertEqual(saved["stage"], "video_download")
-            self.assertIn("<url:redacted>", saved["message"])
+            self.assertIn("https://cdn.example/video.mp4", saved["message"])
+            self.assertIn("token=<redacted>", saved["message"])
             for secret in ("signed-secret", "bearer-secret", "hunter2"):
                 self.assertNotIn(secret, json.dumps(saved))
+
+    def test_diagnostic_urls_keep_host_and_path_but_redact_signed_query_values(self):
+        value = downloader._redact_diagnostic_text(
+            "GET https://cdn.example/video/lesson.mp4?part=2&token=signed-secret"
+        )
+        self.assertIn("https://cdn.example/video/lesson.mp4", value)
+        self.assertIn("part=2", value)
+        self.assertIn("token=<redacted>", value)
+        self.assertNotIn("signed-secret", value)
 
 
     def test_download_defers_future_review_gated_lesson_without_error(self):

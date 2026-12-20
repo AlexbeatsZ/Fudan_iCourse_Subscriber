@@ -13,6 +13,7 @@ import tempfile
 import time
 import zipfile
 import traceback
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from local_replay import download_video, fetch_ppt, timeline, write_json
 from replay_library import (RUNTIME, read_json, course_folder, roots, writable,
@@ -21,10 +22,37 @@ from replay_library import (RUNTIME, read_json, course_folder, roots, writable,
 
 
 def _redact_diagnostic_text(value):
-    """Keep useful error context without persisting credentials or signed URLs."""
+    """Keep ordinary URL context while removing credentials and signed values."""
     text = str(value or "")
-    text = re.sub(r"(?i)https?://[^\s\"'<>]+", "<url:redacted>", text)
-    text = re.sub(r"(?i)(?<!<)\b(url|uri)\s*[:=]\s*\S+", r"\1=<url:redacted>", text)
+
+    sensitive_query = re.compile(
+        r"(?:token|sig|signature|sign|ticket|auth|authorization|credential|password|passwd|pwd|secret|cookie|stuid|key|api[_-]?key|access[_-]?key)",
+        re.IGNORECASE,
+    )
+
+    def sanitize_url(match):
+        raw = match.group(0)
+        try:
+            parts = urlsplit(raw)
+            if parts.scheme.lower() not in {"http", "https"} or not parts.hostname:
+                return "<url:redacted>"
+            query = []
+            for key, value in parse_qsl(parts.query, keep_blank_values=True):
+                if sensitive_query.search(key):
+                    query.append((key, "<redacted>"))
+                else:
+                    query.append((key, value))
+            host = parts.hostname
+            if ":" in host and not host.startswith("["):
+                host = f"[{host}]"
+            netloc = host
+            if parts.port is not None:
+                netloc += f":{parts.port}"
+            return urlunsplit((parts.scheme, netloc, parts.path, urlencode(query), parts.fragment))
+        except ValueError:
+            return "<url:redacted>"
+
+    text = re.sub(r"(?i)https?://[^\s\"'<>]+", sanitize_url, text)
     text = re.sub(r"(?i)\bBearer\s+\S+", "Bearer <redacted>", text)
     text = re.sub(
         r"(?i)\b(password|passwd|pwd|secret|token|ticket|authorization|cookie|set-cookie|api[_-]?key|access[_-]?key|stuid)\b\s*[:=]\s*[^\s,;]+",
