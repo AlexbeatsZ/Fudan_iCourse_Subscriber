@@ -170,6 +170,18 @@ class PortablePlayerTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, 404)
             raised.exception.close()
 
+    def test_md3_projection_has_full_width_at_every_breakpoint(self):
+        css = (MD3 / "md3.css").read_text(encoding="utf-8")
+        # No breakpoint should reserve a separate column for the content list.
+        layouts = re.findall(r"\.player-layout\s*\{([^}]+)\}", css)
+        columns = [value.replace(" ", "") for rule in layouts
+                   for value in re.findall(r"grid-template-columns\s*:\s*([^;]+)", rule)]
+        self.assertTrue(columns)
+        self.assertTrue(all(value == "minmax(0,1fr)" for value in columns), columns)
+        card_rules = re.findall(r"\.side-card\s*\{([^}]+)\}", css)
+        self.assertTrue(card_rules)
+        self.assertFalse(any(re.search(r"position\s*:\s*sticky", rule) for rule in card_rules))
+
     def test_md3_page_contract(self):
         html = (MD3 / "index.html").read_text(encoding="utf-8")
         script = (MD3 / "md3.js").read_text(encoding="utf-8")

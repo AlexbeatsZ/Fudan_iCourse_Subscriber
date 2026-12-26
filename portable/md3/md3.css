@@ -205,7 +205,7 @@ dialog::backdrop{background:var(--md-scrim)}
 .player-bar{height:64px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px 0 4px}
 .player-bar-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .player-bar-title .label{font-size:14px}
-.player-layout{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;padding:0 24px 24px;align-content:start}
+.player-layout{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:0 24px 24px;align-content:start}
 .player-main{min-width:0;display:flex;flex-direction:column;gap:16px}
 
 /* Projection: video and slide side by side; the stage stays dark in both themes. */
@@ -253,8 +253,8 @@ video:fullscreen::cue{font-size:clamp(28px,4.26vh,72px)}
 .switch-field input:checked+.switch::before{left:22px;width:24px;height:24px;margin-top:-12px;background:var(--md-on-primary)}
 .switch-field input:focus-visible+.switch{outline:2px solid var(--md-primary);outline-offset:2px}
 
-/* Side card: tabs for transcript, slide index and lessons */
-.side-card{align-self:start;position:sticky;top:0;height:calc(100dvh - 88px);min-height:360px;display:flex;flex-direction:column;border-radius:var(--md-shape-m);background:var(--md-surface-container-low);overflow:hidden}
+/* Content card: full-width row below the projection at every window size. */
+.side-card{min-width:0;height:min(560px,70dvh);min-height:360px;display:flex;flex-direction:column;border-radius:var(--md-shape-m);background:var(--md-surface-container-low);overflow:hidden}
 .tabs{display:flex;flex:none;border-bottom:1px solid var(--md-outline-variant)}
 .tab{flex:1;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:500;color:var(--md-on-surface-variant)}
 .tab svg{width:22px;height:22px}
@@ -301,8 +301,6 @@ video:fullscreen::cue{font-size:clamp(28px,4.26vh,72px)}
   .drawer-toggle{display:inline-grid}
   .nav-drawer{position:fixed;z-index:30;left:0;top:0;height:100dvh;width:min(360px,calc(100vw - 56px));background:var(--md-surface-container-low);border-radius:0 var(--md-shape-l) var(--md-shape-l) 0;transform:translateX(-105%);transition:transform .3s var(--md-ease);padding-top:16px}
   .nav-drawer.open{transform:none;box-shadow:var(--md-shadow-3)}
-  .player-layout{grid-template-columns:minmax(0,1fr)}
-  .side-card{position:static;height:min(560px,70dvh)}
 }
 @media (max-width:839px){
   .brand-text{display:none}

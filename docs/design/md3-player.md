@@ -57,8 +57,10 @@ surface-container low→highest `#f1f4f9…#dfe3e8` / `#181c20…#313539`, outli
   video stage stays black in both themes. Slide pane has caption, open-full button,
   hover/touch prev/next arrows and click-to-swap. 视频优先/课件优先 is a segmented button
   (`S`). Height alignment, subtitle offset and shortcut help live in the tune menu.
-- Side card (380px, below the player <1200px) has tabs 字幕 / 课件 (with thumbnails) / 课次;
-  auto-follow scrolls only the panel. Clicking a cue or slide seeks the shared timeline.
+- The content card always occupies a full-width row below the projection and playback controls,
+  including on large screens. Tabs 字幕 / 课件 (with thumbnails) / 课次 have independent
+  scrollable panels; auto-follow scrolls only the active panel. Clicking a cue or slide
+  seeks the shared timeline. Never reserve a side column that shrinks the projection row.
 - Lightbox is a dark full-screen dialog with slide arrows, PiP and 52px-class captions.
 - Caption sizes follow `player-ui.md` (24px normal, fullscreen clamp; focus caption 32px).
 - Shortcuts are the classic set (Space, ←/→ 5s, ↑/↓, F, M, P, S, Z, [, ]); `/` focuses

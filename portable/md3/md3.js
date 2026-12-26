@@ -408,7 +408,7 @@ function selectTab(name) {
   }
   if (name === 'cues') follow(cueRows[activeCue], $('cuesPanel'));
   if (name === 'pages') follow(pageRows[activePage], $('pagesPanel'));
-  if (name === 'lessons') $('lessonsPanel').querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  if (name === 'lessons') follow($('lessonsPanel').querySelector('[aria-current="true"]'), $('lessonsPanel'));
 }
 
 // ---- events ----
